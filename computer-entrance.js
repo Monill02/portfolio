@@ -1,8 +1,9 @@
 /* Computer entrance — a 3D vintage computer in front of the landing page.
-   The computer sits still, turned 30°, showing analogue static with a "Click to enter"
-   button on its glass. On enter the camera arcs round to face the screen and dollies in
-   until the picture covers the viewport; the static calms into the page's own colour and
-   the real page (DOM underneath) tunes in through a crossfade. */
+   The computer sits still, turned 30°, showing the "Proof Of Competence" title card on a
+   curved CRT picture (bulging glass, scanlines, phosphor bloom) with a "Click to enter"
+   button. On enter the camera arcs round to face the screen and dollies in until the
+   picture covers the viewport; the picture flattens into the page's own colour and the
+   real page (DOM underneath) tunes in through a crossfade. */
 const THREE_URL = 'https://cdn.jsdelivr.net/npm/three@0.169.0/+esm';
 const GLTF_URL = 'https://cdn.jsdelivr.net/npm/three@0.169.0/examples/jsm/loaders/GLTFLoader.js/+esm';
 const ROOM_URL = 'https://cdn.jsdelivr.net/npm/three@0.169.0/examples/jsm/environments/RoomEnvironment.js/+esm';
@@ -21,11 +22,13 @@ const CFG = {
   enterMs: 1700,            // camera arc + dolly into the screen
   revealMs: 520,            // crossfade from the screen to the live page
   ease: [0.45, 0, 0.15, 1],
-  glitchEvery: [1800, 5200],
-  glitchMs: [120, 320],
+  bend: 0.055,              // CRT picture curvature: how much the lines bow towards the edges (0 = flat)
+  timeZone: 'America/New_York', // the screen's "Local time"
   powerOnMs: 900,
-  inset: [0.935, 0.915],    // share of the glass the picture fills
-  button: 0.5,              // on-screen button width as a share of the picture width
+  inset: [1.01, 1.01],      // picture size against the bezel opening (a touch larger: its edge runs under the lip)
+  meshGrow: 1.06,           // the glass mesh reaches 3% past the opening on each side, hidden behind the bezel
+  lift: 0.003,              // picture sits this far in front of the fitted glass
+  btn: [0.218, 0.599, 0.784, 0.728], // "Click to enter" box on the title card: left, top, right, bottom (share of the picture)
   loadTimeoutMs: 2500,
   age: 0.85,                // 0 = factory-new plastic, 1 = decades of sun and hands
 };
@@ -36,6 +39,7 @@ const html = document.documentElement;
 let libP = null, bufP = null, gridP = null;
 const preload = () => {
   libP = libP || Promise.all([import(THREE_URL), import(GLTF_URL), import(ROOM_URL)]);
+  loadFonts();
   bufP = bufP || fetch(MODEL_URL).then(r => { if (!r.ok) throw new Error('model ' + r.status); return r.arrayBuffer(); });
   gridP = gridP || fetch(GRID_URL).then(r => r.json());
   [libP, bufP, gridP].forEach(p => p.catch(() => {}));
@@ -62,6 +66,7 @@ const css = `
 #ce-enter .ce-face{position:absolute;inset:7px 8px;display:flex;align-items:center;justify-content:center;box-sizing:border-box;border:2px solid #d4d4d4;background:#1f1f1f;color:#fff;font-family:'Redaction 10','Redaction',Georgia,serif;font-size:36px;line-height:1;letter-spacing:0;text-transform:uppercase;white-space:nowrap;transition:background .14s steps(3),color .14s steps(3),border-color .14s steps(3)}
 #ce-enter:hover .ce-face,#ce-enter:focus-visible .ce-face,#ce-entrance.hot #ce-enter .ce-face{background:#fff;border-color:#fff;color:#111}
 #ce-enter>*{visibility:hidden}
+#ce-enter{border-radius:2px}
 #ce-entrance::after{content:"";position:absolute;inset:0;pointer-events:none;background:radial-gradient(110% 85% at 48% 42%,transparent 55%,rgba(0,0,0,.42) 100%)}`;
 let entrance, ui, enterBtn, skipBtn;
 function buildDOM() {
@@ -72,7 +77,7 @@ function buildDOM() {
   entrance.setAttribute('role', 'dialog');
   entrance.setAttribute('aria-label', 'Vintage computer. Enter the portfolio through its screen.');
   entrance.innerHTML = `<div class="ce-ui"></div>`
-    + `<button id="ce-enter" type="button" aria-label="Click to enter" disabled><svg viewBox="0 0 ${BW} ${BH}" preserveAspectRatio="none" aria-hidden="true"><rect x="1" y="1" width="${BW - 2}" height="${BH - 2}" fill="none" stroke="#df5227" stroke-width="2" pathLength="100" stroke-dasharray="24.3 2 17.5 1.1 32.5 2.8 15.5 2.1 2.2 0"></rect></svg><span class="ce-face">Click</span></button>`;
+    + `<button id="ce-enter" type="button" aria-label="Click to enter" disabled><svg viewBox="0 0 ${BW} ${BH}" preserveAspectRatio="none" aria-hidden="true"><rect x="1" y="1" width="${BW - 2}" height="${BH - 2}" fill="none" stroke="#df5227" stroke-width="2" pathLength="100" stroke-dasharray="24.3 2 17.5 1.1 32.5 2.8 15.5 2.1 2.2 0"></rect></svg><span class="ce-face">Click to enter</span></button>`;
   document.body.appendChild(entrance);
   ui = entrance.querySelector('.ce-ui'); enterBtn = entrance.querySelector('#ce-enter');
   enterBtn.addEventListener('click', () => enter());
@@ -117,7 +122,6 @@ let state = 'off';   // off → loading → idle → zooming → revealing → d
 let S = null, SCREEN = null;
 let hot = false, btnHot = false, hover = 0, powerT0 = 0, last = 0, zoom = null, raf = 0, revealT = 0;
 const pointer = { down: null };
-const glitch = { until: 0, next: 0 };
 
 function bezier([x1, y1, x2, y2]) {
   const cx = 3 * x1, bx = 3 * (x2 - x1) - cx, ax = 1 - cx - bx, cy = 3 * y1, by = 3 * (y2 - y1) - cy, ay = 1 - cy - by;
@@ -130,64 +134,70 @@ const clamp01 = x => Math.min(1, Math.max(0, x));
 
 /* ---------- screen shader ---------- */
 const FRAG = /* glsl */`
-uniform float uTime, uPower, uHover, uFlash, uCrt, uGlitch, uSeed, uAspect, uTune, uBtn; uniform vec2 uInset, uBtnHalf;
-uniform sampler2D uBtnA, uBtnB;
+uniform float uTime, uPower, uHover, uFlash, uCrt, uAspect, uTune, uBend; uniform vec2 uInset;
+uniform sampler2D uScrA, uScrB;
 float h12(vec2 p){ return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453); }
-float h11(float x){ return fract(sin(x * 127.1) * 43758.5453); }
-float grain(vec2 uv, float fr){ vec2 g = floor(uv * vec2(200.0 * uAspect, 200.0)); return h12(g + vec2(fr * 7.13, fr * 3.71)); }
 float vn(vec2 p){ vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
   return mix(mix(h12(i), h12(i + vec2(1.0, 0.0)), f.x), mix(h12(i + vec2(0.0, 1.0)), h12(i + vec2(1.0, 1.0)), f.x), f.y); }
 varying vec2 vUv;
 float sdRB(vec2 p, vec2 b, float r){ vec2 q = abs(p) - b + r; return length(max(q, 0.0)) + min(max(q.x, q.y), 0.0) - r; }
+vec3 scr(vec2 p, float bias){ return mix(texture2D(uScrA, p, bias).rgb, texture2D(uScrB, p, bias).rgb, uHover); }
 void main(){
   vec2 c0 = vUv - 0.5;
   float dOuter = sdRB(c0 * vec2(uAspect, 1.0), vec2(0.5 * uAspect, 0.5), 0.085);
   float mask = 1.0 - smoothstep(-0.004, 0.004, dOuter);
   vec2 c = c0 / uInset;
-  c *= 1.0 + uCrt * 0.06 * dot(c, c);
-  vec2 uv = c + 0.5;
+  // the lit area always fills the tube's opening; inside it the picture bulges gently:
+  // corners stay pinned, mid-edges swell outward, so lines near the edges bend like on CRT glass
   float ca = uAspect * uInset.x / uInset.y;
-  float dIn = sdRB(c * vec2(ca, 1.0), vec2(0.5 * ca, 0.5), 0.05 * (0.3 + 0.7 * uCrt));
+  float dIn = sdRB(c * vec2(ca, 1.0), vec2(0.5 * ca, 0.5), 0.02);
+  float k = uBend * uCrt;
+  c *= (1.0 + k * vec2(4.0 * c.y * c.y, 4.0 * c.x * c.x)) / (1.0 + k);
+  vec2 uv = c + 0.5;
   float inside = 1.0 - smoothstep(-0.003, 0.003, dIn);
   float lineW = smoothstep(0.0, 0.4, uPower), open = smoothstep(0.35, 1.0, uPower);
   float vis = inside * step(abs(c.x), 0.5 * lineW + 0.003) * step(abs(c.y), mix(0.003, 0.5, open));
-  float fr = floor(uTime * 30.0);
-  float band = floor(uv.y * 14.0 + uSeed * 7.0);
-  float tear = (h11(band + uSeed * 31.0) - 0.5) * 0.18 * uGlitch * step(0.55, h11(band * 3.1 + uSeed));
-  vec2 su = vec2(uv.x + tear, fract(uv.y + uGlitch * 0.08 * sin(uSeed * 9.0)));
-  float split = 0.004 + uGlitch * 0.02;
-  float nR = grain(su + vec2(split, 0.0), fr), nG = grain(su, fr), nB = grain(su - vec2(split, 0.0), fr);
-  vec3 col = vec3(nR, nG, nB);
-  col = mix(vec3(nG), col, 0.06 + 0.94 * uGlitch);
-  float roll = smoothstep(0.0, 0.12, abs(fract(uv.y * 0.6 - uTime * 0.18) - 0.5));
-  col *= mix(0.55, 1.0, roll);
-  col *= 0.42 + 0.25 * uHover + 0.5 * uGlitch * step(0.7, h11(band + fr));
-  col *= mix(1.0, 0.08, uGlitch * step(h11(band * 5.7 + uSeed), 0.18));
-  col += uGlitch * 0.35 * smoothstep(0.012, 0.0, abs(fract(uv.y + uSeed * 0.37) - 0.5));
-  col *= vec3(0.92, 0.97, 1.0);
-  vec2 bu = (su - 0.5) / (2.0 * uBtnHalf) + 0.5;
-  float inB = step(0.0, bu.x) * step(bu.x, 1.0) * step(0.0, bu.y) * step(bu.y, 1.0);
-  vec2 bc = clamp(bu, 0.0, 1.0);
-  vec4 bS = mix(texture2D(uBtnA, bc), texture2D(uBtnB, bc), uHover);
-  vec4 bR = mix(texture2D(uBtnA, bc + vec2(split * 1.6, 0.0)), texture2D(uBtnB, bc + vec2(split * 1.6, 0.0)), uHover);
-  vec4 bG = mix(texture2D(uBtnA, bc, 4.0), texture2D(uBtnB, bc, 4.0), uHover);
-  vec3 bCol = vec3(bR.r, bS.g, bS.b) * vec3(1.0, 0.98, 0.94);
-  col = mix(col * (1.0 - 0.55 * uBtn * bG.a), bCol * 1.08, bS.a * uBtn * inB);
-  col += bG.rgb * bG.a * 0.32 * uBtn * (0.9 + 0.1 * sin(uTime * 120.0));
-  float scan = 0.5 + 0.5 * sin(uv.y * 260.0 * 6.28318);
-  col *= 1.0 - 0.22 * scan;
-  col *= 1.0 - uCrt * 0.45 * smoothstep(0.5, 1.45, length(c * 2.0));
-  col *= 1.0 + (1.0 - open) * 2.0 + uCrt * 0.015 * sin(uTime * 55.0);
-  // tune-in: the static calms into the landing page's own background (#262626 → #1d1d1d → #151515)
+  // the title card, with colour fringes that widen towards the edges (beam convergence)
+  vec2 cu = clamp(uv, 0.0, 1.0);
+  vec2 conv = c * (0.0008 + 0.0032 * dot(c, c)) * uCrt;
+  vec3 base = vec3(scr(cu + conv, 0.0).r, scr(cu, 0.0).g, scr(cu - conv, 0.0).b);
+  // phosphor bloom: the lit strokes glow into the glass around them
+  vec3 halo = scr(cu, 2.5) * 0.5 + scr(cu, 4.5) * 0.5;
+  vec3 col = base * 0.94 + halo * (0.3 + 0.16 * uCrt);
+  // the lit tube: a dim phosphor wash, brightest in the middle and falling off along the bulge
+  float rr = length(c * vec2(1.0, 1.1) * 2.0);
+  float wash = 0.055 + 0.1 * (1.0 - smoothstep(0.0, 1.3, rr));
+  // pixel dispersion: every phosphor cell glows a little differently, in slightly different
+  // colours, and the pattern shimmers slowly — fine texture on the glass, not a glitch
+  vec2 cell = floor(uv * vec2(130.0 * ca, 130.0));
+  float fr = floor(uTime * 10.0);
+  vec3 spark = vec3(h12(cell + fr * 0.71), h12(cell + vec2(17.0, 3.0) + fr * 0.71), h12(cell + vec2(41.0, 9.0) + fr * 0.71));
+  vec3 grainC = mix(spark, vec3(h12(cell * 1.37 + 5.0)), 0.4) - 0.5;
+  col += uCrt * (vec3(wash) + grainC * (0.03 + 0.45 * wash));
+  // aged white phosphor, warmed to sit with the yellowed plastic and the warm key light
+  col *= mix(vec3(1.0), vec3(1.0, 0.95, 0.86), uCrt);
+  // scanlines that thin out on the brightest strokes, plus a faint aperture grille
+  float lum = clamp(dot(base, vec3(0.333)), 0.0, 1.0);
+  float scan = 0.5 + 0.5 * sin(uv.y * 240.0 * 6.28318);
+  col *= 1.0 - (0.24 - 0.1 * lum) * scan * uCrt;
+  col *= 1.0 - 0.035 * uCrt * (0.5 + 0.5 * sin(uv.x * 240.0 * ca * 3.0 * 6.28318));
+  // a slow refresh band drifting down the glass
+  float roll = 1.0 - smoothstep(0.0, 0.09, abs(fract(uv.y * 0.5 - uTime * 0.11) - 0.5));
+  col *= 1.0 + 0.035 * roll * uCrt;
+  // dark, curved falloff towards the corners
+  col *= 1.0 - uCrt * 0.42 * smoothstep(0.5, 1.4, length(c * 2.0));
+  col *= 1.0 + (1.0 - open) * 2.0 + uCrt * 0.012 * sin(uTime * 55.0);
+  // tune-in: the picture calms into the landing page's own background (#262626 → #1d1d1d → #151515)
   float t = length(vec2(c.x, c.y - 0.1)) / 0.72;
   vec3 pageCol = vec3(t < 0.55 ? mix(0.149, 0.114, t / 0.55) : mix(0.114, 0.082, clamp((t - 0.55) / 0.45, 0.0, 1.0)));
   pageCol *= 1.0 - 0.05 * scan * (1.0 - uTune * 0.6);
-  pageCol += (nG - 0.5) * (0.035 * (1.0 - uTune) + 0.006);
+  pageCol += (h12(floor(uv * vec2(200.0 * uAspect, 200.0)) + floor(uTime * 30.0)) - 0.5) * 0.006;
   col = mix(col, pageCol, uTune);
   col += vec3(1.0, 0.96, 0.88) * uFlash;
-  col = col * (0.97 + 0.03 * sin(uTime * 7.0 + uv.y * 3.0)) + vec3(0.018, 0.022, 0.02) * uCrt;
-  col *= mix(1.0, 0.55 + 0.45 * smoothstep(0.0, -0.06, dIn), uCrt);
-  vec3 glass = vec3(0.03, 0.034, 0.032) + 0.05 * smoothstep(0.7, 0.0, length(c0 - vec2(-0.3, 0.35))) * uCrt;
+  col = col * (0.97 + 0.03 * sin(uTime * 7.0 + uv.y * 3.0));
+  // the bezel's lip shades the glass just inside the opening
+  col *= mix(1.0, 0.45 + 0.55 * smoothstep(0.0, -0.07, dIn), uCrt);
+  vec3 glass = vec3(0.034, 0.032, 0.029) + 0.05 * smoothstep(0.7, 0.0, length(c0 - vec2(-0.3, 0.35))) * uCrt;
   vec3 outc = mix(glass, col, vis);
   vec2 rp = c0 * vec2(uAspect, 1.0);
   float smudge = vn(rp * 4.0 + 3.1) * (0.4 + 0.6 * vn(rp * 13.0 + 7.7));
@@ -195,15 +205,47 @@ void main(){
   win *= 0.55 + 0.45 * step(0.012, abs(rp.x + 0.2 * uAspect));
   float sheen = smoothstep(0.85, 0.0, length(c0 - vec2(-0.38, 0.5)));
   float dust = step(0.9965, h12(floor(vUv * vec2(380.0 * uAspect, 380.0)) + 11.0));
-  vec3 refl = vec3(0.88, 0.9, 0.93) * (win * (0.035 + 0.06 * smudge) + sheen * (0.025 + 0.05 * smudge) + smudge * 0.012 + dust * 0.09);
+  vec3 refl = vec3(0.95, 0.91, 0.84) * (win * (0.035 + 0.06 * smudge) + sheen * (0.025 + 0.05 * smudge) + smudge * 0.012 + dust * 0.09);
   outc += refl * uCrt;
   gl_FragColor = vec4(outc, mask);
 }`;
 
+/* The depth grid was sampled off the model, and its outer ring landed on the bezel lip, not
+   the glass (5–38 mm proud), which kinked the picture at every edge. Rebuild the glass as the
+   smooth curved surface fitted to the inner points; the picture's edge then tucks behind the lip. */
+function fitGlass(grid) {
+  const { X0, X1, Y0, Y1, NX, NY, z } = grid;
+  const px = (i) => X0 + (X1 - X0) * i / NX, py = (j) => Y1 - (Y1 - Y0) * j / NY;
+  const basis = (x, y) => [1, x, y, x * x, y * y, x * y];
+  let keep = [];
+  for (let j = 1; j < NY; j++) for (let i = 1; i < NX; i++) keep.push([i, j]);
+  let co = null;
+  for (let pass = 0; pass < 3; pass++) {
+    const M = Array.from({ length: 6 }, () => new Array(7).fill(0));
+    keep.forEach(([i, j]) => { const b = basis(px(i), py(j)), v = z[j * (NX + 1) + i];
+      for (let r = 0; r < 6; r++) { for (let c = 0; c < 6; c++) M[r][c] += b[r] * b[c]; M[r][6] += b[r] * v; } });
+    for (let c = 0; c < 6; c++) {   // Gauss–Jordan on the 6×6 normal equations
+      let piv = c; for (let r = c + 1; r < 6; r++) if (Math.abs(M[r][c]) > Math.abs(M[piv][c])) piv = r;
+      [M[c], M[piv]] = [M[piv], M[c]];
+      if (Math.abs(M[c][c]) < 1e-12) return grid;
+      for (let r = 0; r < 6; r++) if (r !== c) { const f = M[r][c] / M[c][c]; for (let k = c; k < 7; k++) M[r][k] -= f * M[c][k]; }
+    }
+    co = M.map((row, r) => row[6] / row[r]);
+    const zf = (i, j) => basis(px(i), py(j)).reduce((a, b, k) => a + b * co[k], 0);
+    const next = keep.filter(([i, j]) => Math.abs(z[j * (NX + 1) + i] - zf(i, j)) < 0.004);
+    if (next.length < 12) break; keep = next;
+  }
+  if (!co) return grid;
+  const fz = (x, y) => basis(x, y).reduce((a, b, k) => a + b * co[k], 0);
+  const zz = [];
+  for (let j = 0; j <= NY; j++) for (let i = 0; i <= NX; i++) zz.push(fz(px(i), py(j)));
+  return { ...grid, z: zz, fz };
+}
+
 /* ---------- scene ---------- */
 async function createSession() {
   const [[THREE, { GLTFLoader }, { RoomEnvironment }], buf, grid] = await Promise.all([libP, bufP, gridP]);
-  SCREEN = grid;
+  SCREEN = fitGlass(grid);
   const canvas = document.createElement('canvas'); canvas.setAttribute('aria-hidden', 'true');
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true, powerPreference: 'high-performance' });
   const scene = new THREE.Scene();
@@ -230,8 +272,10 @@ async function createSession() {
 
   const { X0, X1, Y0, Y1, NX, NY, z } = SCREEN;
   const pos = [], uv = [], idx = [];
+  const G = CFG.meshGrow, mcx = (X0 + X1) / 2, mcy = (Y0 + Y1) / 2, mhw = (X1 - X0) / 2 * G, mhh = (Y1 - Y0) / 2 * G;
   for (let j = 0; j <= NY; j++) for (let i = 0; i <= NX; i++) {
-    pos.push(X0 + (X1 - X0) * i / NX, Y1 - (Y1 - Y0) * j / NY, z[j * (NX + 1) + i] + 0.006);
+    const x = mcx - mhw + 2 * mhw * i / NX, y = mcy + mhh - 2 * mhh * j / NY;
+    pos.push(x, y, (SCREEN.fz ? SCREEN.fz(x, y) : z[j * (NX + 1) + Math.round(i)]) + CFG.lift);
     uv.push(i / NX, 1 - j / NY);
   }
   for (let j = 0; j < NY; j++) for (let i = 0; i < NX; i++) { const a = j * (NX + 1) + i, b = a + 1, c = a + NX + 1, d = c + 1; idx.push(a, c, b, b, c, d); }
@@ -241,18 +285,21 @@ async function createSession() {
   geo.setIndex(idx);
   s.screenMat = new THREE.ShaderMaterial({
     transparent: true, toneMapped: false,
-    uniforms: { uTime: { value: 0 }, uPower: { value: 0 }, uHover: { value: 0 }, uFlash: { value: 0 }, uCrt: { value: 1 }, uTune: { value: 0 },
-      uGlitch: { value: 0 }, uSeed: { value: 0 }, uBtn: { value: 0 }, uBtnHalf: { value: new THREE.Vector2(0.25, 0.1) }, uBtnA: { value: null }, uBtnB: { value: null }, uAspect: { value: (X1 - X0) / (Y1 - Y0) }, uInset: { value: new THREE.Vector2(CFG.inset[0], CFG.inset[1]) } },
+    uniforms: { uTime: { value: 0 }, uPower: { value: 0 }, uHover: { value: 0 }, uFlash: { value: 0 }, uCrt: { value: 1 }, uTune: { value: 0 }, uBend: { value: CFG.bend },
+      uScrA: { value: null }, uScrB: { value: null }, uAspect: { value: (X1 - X0) / (Y1 - Y0) }, uInset: { value: new THREE.Vector2(CFG.inset[0] / CFG.meshGrow, CFG.inset[1] / CFG.meshGrow) } },
     vertexShader: `varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }`,
     fragmentShader: FRAG,
   });
   rig.add(new THREE.Mesh(geo, s.screenMat));
-  const picW = (X1 - X0) * CFG.inset[0], picH = (Y1 - Y0) * CFG.inset[1];
-  const bhw = CFG.button / 2, bhh = bhw * (BH / BW) * (picW / picH);
-  s.screenMat.uniforms.uBtnHalf.value.set(bhw * (BW + 2 * BM) / BW, bhh * (BH + 2 * BM) / BH);
-  s.btnTex = [makeBtnTex(THREE, false), makeBtnTex(THREE, true)];
-  s.screenMat.uniforms.uBtnA.value = s.btnTex[0].tex; s.screenMat.uniforms.uBtnB.value = s.btnTex[1].tex;
-  (document.fonts && document.fonts.load ? document.fonts.load('36px "Redaction 10"').catch(() => {}) : Promise.resolve()).then(() => s.btnTex.forEach(b => b.draw()));
+  const picAspect = ((X1 - X0) * CFG.inset[0]) / ((Y1 - Y0) * CFG.inset[1]);
+  const aniso = renderer.capabilities.getMaxAnisotropy();
+  s.scrTex = [makeScreenTex(THREE, false, picAspect, aniso), makeScreenTex(THREE, true, picAspect, aniso)];
+  s.screenMat.uniforms.uScrA.value = s.scrTex[0].tex; s.screenMat.uniforms.uScrB.value = s.scrTex[1].tex;
+  s.clock = clockText();
+  // wait (briefly) for Redaction so the first frame already uses it; redraw if it arrives later
+  await Promise.race([loadFonts(), new Promise(r => setTimeout(r, 900))]);
+  s.scrTex.forEach(t => t.draw(s.clock));
+  loadFonts().then(() => { if (s.scrTex) s.scrTex.forEach(t => t.draw(s.clock)); });
 
   const c = document.createElement('canvas'); c.width = c.height = 256;
   const x = c.getContext('2d'); const gr = x.createRadialGradient(128, 128, 10, 128, 128, 128);
@@ -270,23 +317,68 @@ async function createSession() {
   return s;
 }
 
-/* "Click" button drawn as phosphor on the glass; BM = glow margin in design px */
-const BM = 22, BS = 3;
-function makeBtnTex(THREE, hotState) {
-  const c = document.createElement('canvas'); c.width = (BW + 2 * BM) * BS; c.height = (BH + 2 * BM) * BS;
+/* the site's Redaction cuts, loaded by the entrance itself (the canvas can't wait on CSS) */
+const FONT_FACES = [
+  ['Redaction', 'Redaction-Regular', '400', 'normal'], ['Redaction', 'Redaction-Italic', '400', 'italic'], ['Redaction', 'Redaction-Bold', '700', 'normal'],
+  ['Redaction 10', 'Redaction_10-Italic', '400', 'italic'],
+];
+let fontsP = null;
+function loadFonts() {
+  if (fontsP) return fontsP;
+  fontsP = Promise.all(FONT_FACES.map(([fam, file, weight, style]) => {
+    try {
+      const f = new FontFace(fam, `url(${new URL(`fonts/${file}.woff2`, document.baseURI).href}) format('woff2')`, { weight, style });
+      return f.load().then(ff => { document.fonts.add(ff); }).catch(() => {});
+    } catch (e) { return Promise.resolve(); }
+  }));
+  return fontsP;
+}
+/* the title card shown on the tube, drawn in picture space (top-left origin); the shader bends it */
+function clockText() {
+  try { return new Intl.DateTimeFormat('en-US', { hour: 'numeric', minute: '2-digit', timeZone: CFG.timeZone }).format(new Date()); }
+  catch (e) { return new Intl.DateTimeFormat('en-US', { hour: 'numeric', minute: '2-digit' }).format(new Date()); }
+}
+function makeScreenTex(THREE, hotState, aspect, aniso) {
+  const W = 2048, H = Math.round(W / aspect);
+  const c = document.createElement('canvas'); c.width = W; c.height = H;
   const x = c.getContext('2d'); const tex = new THREE.CanvasTexture(c);
-  tex.colorSpace = THREE.NoColorSpace; tex.generateMipmaps = true; tex.minFilter = THREE.LinearMipmapLinearFilter;
-  const draw = () => {
-    x.setTransform(BS, 0, 0, BS, BM * BS, BM * BS); x.clearRect(-BM, -BM, BW + 2 * BM, BH + 2 * BM);
+  tex.colorSpace = THREE.NoColorSpace; tex.generateMipmaps = true; tex.minFilter = THREE.LinearMipmapLinearFilter; tex.anisotropy = aniso || 1;
+  const draw = (clock) => {
+    x.setTransform(1, 0, 0, 1, 0, 0);
+    x.fillStyle = '#000'; x.fillRect(0, 0, W, H);
+    const ink = '#f4f4f2', L = 0.218 * W;
+    x.textBaseline = 'alphabetic'; x.textAlign = 'left'; x.fillStyle = ink;
+    x.font = `700 ${Math.round(0.088 * H)}px "Redaction", serif`;
+    x.fillText('Monil’s', L, 0.239 * H);
+    x.font = `italic 400 ${Math.round(0.122 * H)}px "Redaction 10", "Redaction", serif`;
+    x.fillText('Proof Of', L, 0.387 * H);
+    x.fillText('Competence.', L, 0.508 * H);
+    // Click to enter
+    const [bl, bt, br, bb] = CFG.btn.map((v, i) => v * (i % 2 ? H : W)), lw = Math.max(2, 0.0055 * H);
     if (hotState) {
-      x.strokeStyle = '#df5227'; x.lineWidth = 2;
-      const P = 2 * ((BW - 2) + (BH - 2)), seg = [24.3, 2, 17.5, 1.1, 32.5, 2.8, 15.5, 2.1, 2.2, 0].map(v => v * P / 100);
-      x.setLineDash(seg); x.strokeRect(1, 1, BW - 2, BH - 2); x.setLineDash([]);
+      x.fillStyle = ink; x.fillRect(bl, bt, br - bl, bb - bt);
+      // corner brackets just outside the box
+      const g = 0.011 * W, arm = 0.022 * W; x.strokeStyle = ink; x.lineWidth = lw; x.lineCap = 'square';
+      [[bl - g, bt - g, 1, 1], [br + g, bt - g, -1, 1], [br + g, bb + g, -1, -1], [bl - g, bb + g, 1, -1]].forEach(([px, py, sx, sy]) => {
+        x.beginPath(); x.moveTo(px, py + sy * arm); x.lineTo(px, py); x.lineTo(px + sx * arm, py); x.stroke();
+      });
+    } else {
+      x.strokeStyle = ink; x.lineWidth = lw; x.strokeRect(bl + lw / 2, bt + lw / 2, br - bl - lw, bb - bt - lw);
     }
-    x.fillStyle = hotState ? '#ffffff' : '#1f1f1f'; x.fillRect(8, 7, BW - 16, BH - 14);
-    x.strokeStyle = hotState ? '#ffffff' : '#d4d4d4'; x.lineWidth = 2; x.strokeRect(9, 8, BW - 18, BH - 16);
-    x.fillStyle = hotState ? '#111111' : '#ffffff'; x.font = '36px "Redaction 10", "Redaction", Georgia, serif';
-    x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText('CLICK', BW / 2, BH / 2 + 1);
+    x.fillStyle = hotState ? '#0b0b0b' : ink; x.textAlign = 'center'; x.textBaseline = 'middle';
+    x.font = `${Math.round(0.064 * H)}px "Redaction", serif`;
+    x.fillText('Click to enter', (bl + br) / 2, (bt + bb) / 2 + 0.004 * H);
+    // status row
+    const fy = 0.943 * H, fs = Math.round(0.044 * H), sq = 0.04 * H;
+    x.textBaseline = 'alphabetic';
+    x.fillStyle = '#1f5f22'; x.fillRect(0.04 * W, fy - sq * 0.92, sq, sq);
+    x.fillStyle = '#4cd34f'; x.fillRect(0.04 * W + sq * 0.14, fy - sq * 0.78, sq * 0.72, sq * 0.72);
+    x.fillStyle = ink; x.textAlign = 'left'; x.font = `${fs}px "Redaction", serif`;
+    x.fillText('Open to new work', 0.04 * W + sq * 1.35, fy);
+    x.textAlign = 'center'; x.font = `italic ${fs}px "Redaction", serif`;
+    x.fillText('v2.2', 0.515 * W, fy);
+    x.textAlign = 'right'; x.font = `${fs}px "Redaction", serif`;
+    x.fillText(`Local time ${clock || clockText()}`, 0.966 * W, fy);
     tex.needsUpdate = true;
   };
   draw();
@@ -385,7 +477,8 @@ function screenPoint(i, j, out) {
   const i0 = Math.min(NX - 1, Math.max(0, Math.floor(i))), j0 = Math.min(NY - 1, Math.max(0, Math.floor(j))), fi = i - i0, fj = j - j0;
   const Z = (a, b) => z[b * (NX + 1) + a];
   const zz = (Z(i0, j0) * (1 - fi) + Z(i0 + 1, j0) * fi) * (1 - fj) + (Z(i0, j0 + 1) * (1 - fi) + Z(i0 + 1, j0 + 1) * fi) * fj;
-  out.set(X0 + (X1 - X0) * i / NX, Y1 - (Y1 - Y0) * j / NY, zz + 0.006);
+  const x = X0 + (X1 - X0) * i / NX, y = Y1 - (Y1 - Y0) * j / NY;
+  out.set(x, y, (SCREEN.fz ? SCREEN.fz(x, y) : zz) + CFG.lift);
   return out.applyMatrix4(S.rig.matrixWorld);
 }
 const picI = (u) => SCREEN.NX * (0.5 + (u - 0.5) * CFG.inset[0]);
@@ -421,15 +514,19 @@ function quadMatrix(p0, p1, p2, p3) {
   return `matrix3d(${a},${d},0,${g},${b},${e},0,${h},0,0,1,0,${c},${f},0,1)`;
 }
 const bq = [{}, {}, {}, {}];
-function placeButton(opacity, jitter) {
-  const { THREE } = S, v = new THREE.Vector3();
-  const picW = (SCREEN.X1 - SCREEN.X0) * CFG.inset[0], picH = (SCREEN.Y1 - SCREEN.Y0) * CFG.inset[1];
-  const hw = CFG.button / 2, hh = hw * (BH / BW) * (picW / picH);
-  const pts = [[0.5 - hw, 0.5 - hh], [0.5 + hw, 0.5 - hh], [0.5 + hw, 0.5 + hh], [0.5 - hw, 0.5 + hh]];
-  pts.forEach(([u, w], k) => { toPx(screenPoint(picI(u), picJ(w), v), S.camera, bq[k]); bq[k].x += jitter; });
+/* where a point of the title card lands on the glass, undoing the shader's bend (u, w from top-left) */
+function unbend(u, w, k) {
+  const tx = (u - 0.5) * (1 + k), ty = (0.5 - w) * (1 + k); let x = tx, y = ty;
+  for (let i = 0; i < 12; i++) { x = tx / (1 + k * 4 * y * y); y = ty / (1 + k * 4 * x * x); }
+  return [x + 0.5, 0.5 - y];
+}
+function placeButton(opacity) {
+  const { THREE } = S, v = new THREE.Vector3(), k = CFG.bend * S.screenMat.uniforms.uCrt.value;
+  const [l, t, r, b] = CFG.btn;
+  const pts = [[l, t], [r, t], [r, b], [l, b]];
+  pts.forEach(([u, w], i) => { const [uu, ww] = unbend(u, w, k); toPx(screenPoint(picI(uu), picJ(ww), v), S.camera, bq[i]); });
   enterBtn.style.transform = quadMatrix(bq[0], bq[1], bq[2], bq[3]);
   enterBtn.style.opacity = opacity.toFixed(3);
-  S.screenMat.uniforms.uBtn.value = opacity;
 }
 
 /* ---------- enter ---------- */
@@ -501,20 +598,15 @@ function tickInner(now) {
   const isHot = state === 'idle' && (hot || btnHot);
   entrance.classList.toggle('hot', isHot);
   hover += ((isHot ? 1 : 0) - hover) * (1 - Math.exp(-dt * 24)); U.uHover.value = hover;
-  if (!reduceMotion && state === 'idle' && now > glitch.next) {
-    glitch.until = now + CFG.glitchMs[0] + Math.random() * (CFG.glitchMs[1] - CFG.glitchMs[0]);
-    glitch.next = glitch.until + CFG.glitchEvery[0] + Math.random() * (CFG.glitchEvery[1] - CFG.glitchEvery[0]);
-    U.uSeed.value = Math.random() * 100;
+  if (state === 'idle' && now - (S.clockAt || 0) > 5000) {
+    S.clockAt = now; const ck = clockText();
+    if (ck !== S.clock) { S.clock = ck; S.scrTex.forEach(t => t.draw(ck)); }
   }
-  const gOn = !reduceMotion && now < glitch.until ? 1 : 0;
-  U.uGlitch.value += (gOn - U.uGlitch.value) * (1 - Math.exp(-dt * 40));
-  if (gOn && Math.random() < 0.25) U.uSeed.value = Math.random() * 100;
-  if (S.spill) S.spill.intensity = (0.22 + 0.1 * hover + 0.25 * U.uGlitch.value * Math.random()) * smooth(0, 0.6, U.uPower.value) * (1 - U.uTune.value);
-  const jitter = U.uGlitch.value > 0.35 ? (Math.random() - 0.5) * 10 * U.uGlitch.value : 0;
+  if (S.spill) S.spill.intensity = (0.22 + 0.12 * hover) * smooth(0, 0.6, U.uPower.value) * (1 - U.uTune.value);
 
   if (state === 'idle') {
     if (!reduceMotion) setYaw(S, CFG.yawDeg * (1 - easeTurn(clamp01((now - turnT0) / CFG.turnMs))));
-    placeButton(smooth(0.6, 1, U.uPower.value) * (1 - 0.5 * U.uGlitch.value * Math.random()), jitter);
+    placeButton(smooth(0.6, 1, U.uPower.value));
   } else {
     const p = CFG.freezeAt != null ? CFG.freezeAt : clamp01((now - zoom.t0) / CFG.enterMs);
     const B = easeEnter(p);
@@ -531,7 +623,7 @@ function tickInner(now) {
     U.uTune.value = smooth(0.5, 0.95, B);
     U.uFlash.value = Math.sin(Math.PI * smooth(0.4, 0.82, B)) * 0.1;
     S.shadow.material.opacity = 1 - smooth(0.3, 0.6, B);
-    placeButton(1 - smooth(0.1, 0.32, B), 0);
+    placeButton(1 - smooth(0.1, 0.32, B));
     if (p >= 1) { renderer.render(S.scene, camera); startReveal(now); return; }
   }
   renderer.render(S.scene, camera);
@@ -559,7 +651,7 @@ async function show() {
     resize(); poseRest(S);
     state = 'idle'; enterBtn.disabled = false;
     const now = performance.now();
-    powerT0 = now + 250; turnT0 = now + CFG.turnDelay; glitch.until = 0; glitch.next = now + 2500;
+    powerT0 = now + 250; turnT0 = now + CFG.turnDelay;
     raf = requestAnimationFrame(t => { last = t; tick(t); });
   } catch (e) {
     console.warn('Computer entrance unavailable, skipping to the page', e);
@@ -574,7 +666,6 @@ function back() {
 
 window.COMPUTER = {
   CFG, enter, skip, back, show,
-  forceGlitch: (ms = 400) => { glitch.until = performance.now() + ms; if (S) S.screenMat.uniforms.uSeed.value = Math.random() * 100; },
   get state() { return state; },
 };
 addEventListener('computer:back', back);
