@@ -52,56 +52,58 @@
 <script src="glyph-figure.js"></script>
 <script src="scroll-feel.js"></script>
 <style>
-/* desktop nav — refs 1–6 + Collapsed. Geometry in CSS, motion and state in nav-motion.js.
-   States on [data-nv="wrap"]: (none) default · data-hover · header[data-collapsed="1"]. Labels reveal by --r (0 → 1) per item. */
-[data-nv="wrap"]{pointer-events:auto;position:relative;flex:1 1 auto;min-width:0;height:40px;--nv-box:40px;}
-[data-collapsed="1"] [data-nv="wrap"]{--nv-box:20px;}
-[data-nv="shell"]{position:absolute;top:50%;left:var(--nv-sl,0px);right:var(--nv-sl,0px);height:var(--nv-sh,40px);transform:translateY(-50%);background:#393939;border:1px solid #cf5c36;border-radius:3px;box-sizing:border-box;transition:left 160ms steps(4),right 160ms steps(4),height 160ms steps(4);}
-[data-collapsed="1"] [data-nv="shell"]{left:20px;right:20px;height:13px;border-radius:0;}
-[data-nv="logo"],[data-nv="icon"]{position:absolute;top:50%;transform:translateY(-50%);width:var(--nv-box);height:var(--nv-box);display:flex;align-items:center;justify-content:center;background:#ffffff;overflow:hidden;z-index:5;transition:width 160ms steps(4),height 160ms steps(4),background-color 160ms steps(2);}
-[data-nv="logo"]{left:0;border-radius:3px 0 0 3px;}
-[data-nv="icon"]{right:0;border-radius:0 3px 3px 0;}
+/* desktop nav — Nav refs 1–9 + Collapsed. Geometry here; motion and state in nav-motion.js.
+   Layout never changes between states: evenly spaced markers in a fixed rail. The end boxes sit apart from the bar.
+   States: (none) default · hover (labels slide in, --r per item) · header[data-collapsed="1"] thin strip. */
+/* no system scrollbar: the nav's progress bar is the page's scroll indicator */
+html{scrollbar-width:none;}
+html::-webkit-scrollbar,body::-webkit-scrollbar{display:none;width:0;height:0;}
+[data-nv="wrap"]{pointer-events:auto;position:relative;flex:1 1 auto;min-width:0;height:40px;--nv-box:40px;--nv-gap:12px;--nv-h:40px;--nv-o:#df5227;}
+[data-collapsed="1"] [data-nv="wrap"]{--nv-box:20px;--nv-gap:4px;--nv-h:11px;}
+/* the bar: everything between the two end boxes */
+[data-nv="shell"]{position:absolute;top:50%;left:var(--nv-sl,calc(var(--nv-box) + var(--nv-gap)));right:var(--nv-sl,calc(var(--nv-box) + var(--nv-gap)));height:var(--nv-sh,var(--nv-h));transform:translateY(-50%);background:#393939;border:1px solid var(--nv-o);border-radius:2px;box-sizing:border-box;transition:left 160ms steps(4),right 160ms steps(4),height 160ms steps(4);}
+[data-collapsed="1"] [data-nv="shell"]{border-radius:0;}
+[data-nv="logo"],[data-nv="icon"]{position:absolute;top:50%;transform:translateY(-50%);width:var(--nv-box);height:var(--nv-box);display:flex;align-items:center;justify-content:center;background:#ffffff;border-radius:2px;overflow:hidden;z-index:5;transition:width 160ms steps(4),height 160ms steps(4),background-color 160ms steps(2);}
+[data-nv="logo"]{left:0;}
+[data-nv="icon"]{right:0;}
 [data-collapsed="1"] [data-nv="logo"],[data-collapsed="1"] [data-nv="icon"]{background:#d9d9d9;border-radius:0;}
 [data-nv="glyph"]{flex:none;display:block;}
 [data-collapsed="1"] [data-nv="glyph"]{opacity:0;}
-[data-nv="logo"]:focus-visible,[data-nv="icon"]:focus-visible{outline:2px solid #cf5c36;outline-offset:2px;}
+[data-nv="logo"]:focus-visible,[data-nv="icon"]:focus-visible{outline:2px solid var(--nv-o);outline-offset:2px;}
 /* orange progress: its right edge is --nv-fe (px from the wrap's left), set by nav-motion.js */
-[data-nv="fill"]{position:absolute;top:50%;left:var(--nv-box);height:var(--nv-sh,40px);transform:translateY(-50%);width:max(0px,calc(var(--nv-fe,114px) - var(--nv-box)));background:#cf5c36;z-index:1;transition:left 160ms steps(4),height 160ms steps(4);}
-[data-collapsed="1"] [data-nv="fill"]{height:13px;}
-[data-nv="hi"]{position:absolute;left:40px;top:0;height:40px;display:flex;align-items:center;padding:0 10px;font-family:'Redaction',Georgia,serif;font-weight:700;font-size:clamp(15px,1.5vw,24px);line-height:1;color:#ffffff;white-space:nowrap;z-index:3;}
+[data-nv="fill"]{position:absolute;top:50%;left:calc(var(--nv-box) + var(--nv-gap));height:var(--nv-sh,var(--nv-h));transform:translateY(-50%);width:max(0px,calc(var(--nv-fe,112px) - var(--nv-box) - var(--nv-gap)));background:var(--nv-o);border-radius:2px 0 0 2px;z-index:1;transition:left 160ms steps(4),height 160ms steps(4);}
+[data-nv="edge"]{position:absolute;top:50%;left:calc(var(--nv-fe,112px) - 2px);width:2px;height:var(--nv-sh,var(--nv-h));transform:translateY(-50%);background:#ffd7c6;opacity:0;z-index:2;pointer-events:none;transition:height 160ms steps(4);}
+[data-nv-moving="1"] [data-nv="edge"]{opacity:.8;}
+[data-nv-held="1"] [data-nv="edge"]{opacity:1;width:3px;animation:nvStrain 200ms steps(1) infinite;}
+@keyframes nvStrain{0%{opacity:1}40%{opacity:.2}60%{opacity:1}80%{opacity:.5}}
+[data-nv="hi"]{position:absolute;left:calc(var(--nv-box) + var(--nv-gap));top:0;height:40px;width:var(--nv-hiw,60px);display:flex;align-items:center;justify-content:center;font-family:'Redaction',Georgia,serif;font-weight:700;font-size:clamp(14px,1.3vw,21px);line-height:1;color:#ffffff;white-space:nowrap;z-index:3;}
 [data-collapsed="1"] [data-nv="hi"]{opacity:0;}
-/* rail: one segment per section = major marker, label (revealed by --r), four minor ticks spread to the next marker */
-[data-nv="rail"]{position:absolute;top:0;height:40px;left:calc(40px + var(--nv-hw,74px) + 34px);right:40px;display:flex;align-items:center;z-index:4;}
-[data-nv="item"]{--r:0;position:relative;display:flex;align-items:center;height:100%;flex:none;width:16.6%;min-width:0;overflow:visible;text-decoration:none;color:#9c9c9c;}
-[data-nv="major"]{flex:none;width:2px;height:18px;background:#ffffff;}
-[data-nv="lab"]{flex:none;display:block;overflow:hidden;width:calc(var(--lc,0px) * var(--r));margin-left:calc(16px * var(--r));height:40px;}
-[data-nv="txt"]{display:inline-flex;align-items:center;height:40px;font-family:'Redaction',Georgia,serif;font-weight:700;font-size:clamp(15px,1.5vw,24px);line-height:1;white-space:nowrap;color:inherit;}
-[data-nv="ticks"]{position:relative;flex:1 1 auto;align-self:stretch;margin-left:calc(18px * var(--r));}
-[data-nv="ticks"] i{position:absolute;top:50%;width:1px;height:9px;margin-top:-4.5px;background:rgba(255,255,255,0.32);}
+/* rail: one fixed-width segment per section = major marker, label (revealed by --r), four minor ticks to the next marker */
+[data-nv="rail"]{position:absolute;top:0;height:40px;left:0;display:flex;align-items:center;z-index:4;}
+[data-nv="item"]{--r:0;position:relative;display:flex;align-items:center;height:100%;flex:none;width:200px;min-width:0;text-decoration:none;color:#9c9c9c;}
+[data-nv="major"]{flex:none;width:2px;height:18px;background:#ffffff;transition:height 160ms steps(4);}
+[data-collapsed="1"] [data-nv="major"]{height:11px;}
+[data-nv="lab"]{flex:none;display:block;overflow:hidden;width:calc(var(--lc,0px) * var(--r));margin-left:calc(10px * var(--r));height:40px;}
+[data-nv="txt"]{display:inline-flex;align-items:center;height:40px;font-family:'Redaction',Georgia,serif;font-weight:700;font-size:clamp(14px,1.3vw,21px);line-height:1;white-space:nowrap;color:inherit;}
+[data-nv="ticks"]{position:relative;flex:1 1 auto;align-self:stretch;margin-left:calc(16px * var(--r));}
+[data-nv="ticks"] i{position:absolute;top:50%;width:1px;height:9px;margin-top:-4.5px;background:rgba(255,255,255,0.3);transition:height 160ms steps(4),margin 160ms steps(4);}
+[data-collapsed="1"] [data-nv="ticks"] i{height:11px;margin-top:-5.5px;}
 [data-nv="ticks"] i:nth-child(1){left:calc((1 - var(--r)) * 20%);}
 [data-nv="ticks"] i:nth-child(2){left:calc((1 - var(--r)) * 40% + var(--r) * 25%);}
 [data-nv="ticks"] i:nth-child(3){left:calc((1 - var(--r)) * 60% + var(--r) * 50%);}
 [data-nv="ticks"] i:nth-child(4){left:calc((1 - var(--r)) * 80% + var(--r) * 75%);}
 [data-nv="item"]:last-child [data-nv="ticks"]{visibility:hidden;}
-[data-nv="item"][data-nv-thin="1"] [data-nv="ticks"] i{opacity:0;}
-/* a marker blinks as the fill crosses it */
-[data-nv="item"][data-nv-blip="1"] [data-nv="major"]{animation:nvBlip 360ms steps(1) 1;}
-@keyframes nvBlip{0%{opacity:0}22%{opacity:1}44%{opacity:.15}66%{opacity:1}100%{opacity:1}}
-/* beam edge riding the fill: lit while it moves, strains when the page holds at a sticky stop */
-[data-nv="edge"]{position:absolute;top:50%;left:calc(var(--nv-fe,114px) - 2px);width:2px;height:var(--nv-sh,40px);transform:translateY(-50%);background:#ffd7c6;opacity:0;z-index:2;pointer-events:none;transition:height 160ms steps(4);}
-[data-collapsed="1"] [data-nv="edge"]{height:13px;}
-[data-nv-moving="1"] [data-nv="edge"]{opacity:.8;}
-[data-nv-held="1"] [data-nv="edge"]{opacity:1;width:3px;animation:nvStrain 200ms steps(1) infinite;}
-@keyframes nvStrain{0%{opacity:1}40%{opacity:.2}60%{opacity:1}80%{opacity:.5}}
 [data-nv="item"]:hover,[data-nv="item"]:focus-visible{color:#ffffff;}
 [data-nv="item"]:focus-visible{outline:none;}
 [data-nv="item"]:focus-visible [data-nv="txt"]{text-decoration:underline;text-decoration-thickness:2px;text-underline-offset:5px;}
-/* the section you're in: white capitals at the end of the orange fill (ref 6) */
-[data-nv="item"][data-nv-on="1"],[data-nv="item"][data-nv-past="1"]{color:#ffffff;}
-[data-nv="item"][data-nv-on="1"] [data-nv="txt"]{text-transform:uppercase;}
+/* labels the fill has passed (refs 8–9), and the section you're in: white capitals at the end of the fill (refs 7–9) */
+[data-nv="item"][data-nv-past="1"]{color:rgba(255,255,255,0.72);}
+[data-nv="item"][data-nv-on="1"]{color:#ffffff;}
+[data-nv="item"][data-nv-blip="1"] [data-nv="major"]{animation:nvBlip 360ms steps(1) 1;}
+@keyframes nvBlip{0%{opacity:0}22%{opacity:1}44%{opacity:.15}66%{opacity:1}100%{opacity:1}}
 [data-collapsed="1"] [data-nv="lab"]{visibility:hidden;}
 html.nv-pre [data-nv="wrap"],html.nv-pre [data-nv="cmp"]{visibility:hidden;}
-@media (prefers-reduced-motion: reduce){[data-nv="shell"],[data-nv="fill"],[data-nv="logo"],[data-nv="icon"]{transition:none;}}
+@media (prefers-reduced-motion: reduce){[data-nv="shell"],[data-nv="fill"],[data-nv="logo"],[data-nv="icon"],[data-nv="major"],[data-nv="ticks"] i{transition:none;}}
 </style>
 <script src="nav-motion.js"></script>
 <script src="crt-glass.js"></script>
@@ -149,7 +151,7 @@ a:hover{color:#ffffff;}
           </a>
           <nav aria-label="Primary" data-nv="rail">
             <sc-for list="{{ navItems }}" as="it" hint-placeholder-count="6">
-              <a href="{{ it.href }}" onClick="{{ it.go }}" aria-current="{{ it.cur }}" data-nv="item" data-nv-id="{{ it.id }}"><span aria-hidden="true" data-nv="major"></span><span data-nv="lab"><span data-nv="txt">{{ it.label }}</span></span><span aria-hidden="true" data-nv="ticks"><i></i><i></i><i></i><i></i></span></a>
+              <a href="{{ it.href }}" onClick="{{ it.go }}" aria-current="{{ it.cur }}" data-nv="item" data-nv-id="{{ it.id }}" data-nv-label="{{ it.label }}"><span aria-hidden="true" data-nv="major"></span><span data-nv="lab"><span data-nv="txt">{{ it.label }}</span></span><span aria-hidden="true" data-nv="ticks"><i></i><i></i><i></i><i></i></span></a>
             </sc-for>
           </nav>
           <a href="{{ resumeUrl }}" aria-label="Resume" data-nv="icon">
@@ -1191,19 +1193,21 @@ class Component extends DCLogic {
       navItems: NAV.map((n, i) => ({
         href: '#' + n.id, id: n.id, desk: !!n.desk, label: n.label, flex: n.flex, cur: i === ac ? 'page' : 'false',
         go: (e) => {
-          this.userInputAt = -1e9; this.setState({ navActive: i });
-          if (n.id === 'stats' || n.id === 'map') {
-            if (e) e.preventDefault();
-            const y = window.__navY(n.id, true);
-            if (y != null) window.scrollTo({ top: Math.max(0, y), behavior: 'smooth' });
-            return;
-          }
-          if (n.id !== 'articles' && n.id !== 'testimonials') return;
-          const el = document.getElementById(n.id); if (!el) return;
           if (e) e.preventDefault();
-          const b = el.getBoundingClientRect(), top = this.state.navH || 0, avail = window.innerHeight - top;
-          const y = window.scrollY + b.top - top - Math.max(0, (avail - b.height) / 2);
-          window.scrollTo({ top: Math.max(0, y), behavior: 'smooth' });
+          this.userInputAt = -1e9; this.setState({ navActive: i });
+          // where each section lands: Stats at the top, Map where it has fully grown in, Articles / Testimonials
+          // centred under the nav, the rest with their top just under the nav
+          const top = this.state.navH || 0;
+          let y = null;
+          if (n.id === 'stats' || n.id === 'map') y = window.__navY(n.id, true);
+          else {
+            const el = document.getElementById(n.id); if (!el) return;
+            const b = el.getBoundingClientRect(), avail = window.innerHeight - top;
+            y = window.scrollY + b.top - top - ((n.id === 'articles' || n.id === 'testimonials') ? Math.max(0, (avail - b.height) / 2) : 0);
+          }
+          if (y == null) return;
+          y = Math.max(0, Math.min(document.documentElement.scrollHeight - window.innerHeight, y));
+          if (window.__navScrollTo) window.__navScrollTo(y); else window.scrollTo({ top: y, behavior: 'smooth' });
           if (history.replaceState) history.replaceState(null, '', '#' + n.id);
         },
         fg: i === ac ? '#1c1c1c' : '#ececec', bg: i === ac ? '#d9d9d9' : 'transparent', noise: i === ac,
