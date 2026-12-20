@@ -142,6 +142,8 @@ void main(){
     if (!document.body) return requestAnimationFrame(boot);
     if (!setup()) return;
     size(); addEventListener('resize', size);
+    // when crt-warp.js bends the whole page, the glass is bent with it: drop its own curve so it isn't bent twice
+    addEventListener('crt:warp', e => { const w = e.detail && e.detail.k > 0; gl.uniform1f(U.uBend, w ? 0 : CFG.bend); gl.uniform1f(U.uDBend, w ? 0 : CFG.depthBend); draw(performance.now()); });
     if (!rm) loop(performance.now());
     // with the computer entrance: tune in as the page is revealed; otherwise straight away
     if (window.__computerHold) addEventListener('computer:release', show, { once: false }); else requestAnimationFrame(show);
