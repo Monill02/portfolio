@@ -1,17 +1,19 @@
 /* CRT glass — the computer screen's treatment laid over the whole landing page, like looking at it on an old monitor.
    One fixed, click-through WebGL layer above the page (the page itself is untouched; the old grain stays underneath).
    The curve is suggested by the glass, not by bending the content: scanlines, the aperture grille and the phosphor
-   cells follow a barrel-bent copy of the screen, the glow falls off along the bulge, the corners darken and round
-   off behind a bezel shadow. Same ingredients and colours as the computer screen (computer-entrance.js FRAG):
-   warm phosphor wash, pixel dispersion that shimmers at 10 fps, scanlines that thin on bright parts, a slow refresh
-   band, window reflection + sheen + smudge + dust on the glass, and a faint 55 Hz flicker.
+   cells follow a barrel-bent copy of the screen, and the picture falls away into warm brown along a bowed edge —
+   sides bulging, corners pulling in — so the glass reads as a deep, curved tube (no bezel, no reflections).
+   Same ingredients and colours as the computer screen (computer-entrance.js FRAG): warm phosphor wash, pixel
+   dispersion that shimmers at 10 fps, scanlines, a slow refresh band, faint dust, and a 55 Hz flicker.
    Output is premultiplied: darkening = black at some alpha, light = warm white at some alpha, so no blend modes. */
 (() => {
   if (window.__crtGlass) return; window.__crtGlass = true;
   const CFG = {
     bend: 0.045,          // barrel curve of the glass (computer screen: 0.055)
-    radius: 26,           // px: rounded screen corners
-    bezel: 30,            // px: how far the bezel's shade reaches into the picture
+    depthBend: 0.05,      // how strongly the dark edge bows (tube depth): sides bulge, corners pull in
+    depth: 0.66,          // darkness at the very edge of the tube
+    depthW: 0.05,         // reach of the edge falloff, as a share of the short side
+    edgeTint: [0.1, 0.055, 0.02], // the falloff goes warm brown, not black (amber tube, as in the reference)
     scanPeriod: 3,        // px between scanlines
     scan: 0.15,           // scanline darkness
     grille: 0.025,        // aperture grille darkness
@@ -20,7 +22,7 @@
     grain: 0.028,         // pixel dispersion strength
     cell: 3,              // px: phosphor cell size
     band: 0.022,          // refresh band
-    refl: 1.0,            // glass reflections
+    refl: 0.0,            // glass reflections (off: no window or sheen on the glass)
     flicker: 0.012,
     fadeMs: 700,          // fades in as the page tunes in after the computer
     maxDpr: 2,
@@ -36,7 +38,7 @@ html.ce-on #crt-glass{opacity:0;transition:none;}
 
   const VERT = `attribute vec2 p; void main(){ gl_Position = vec4(p, 0.0, 1.0); }`;
   const FRAG = `precision highp float;
-uniform vec2 uRes; uniform float uDpr, uTime, uBend, uRad, uBezel, uScanP, uScan, uGrille, uVig, uWash, uGrain, uCell, uBand, uRefl, uFlick;
+uniform vec2 uRes; uniform vec3 uTint; uniform float uDpr, uTime, uBend, uDBend, uDepth, uDepthW, uScanP, uScan, uGrille, uVig, uWash, uGrain, uCell, uBand, uRefl, uFlick;
 float h12(vec2 p){ return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453); }
 float vn(vec2 p){ vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
   return mix(mix(h12(i), h12(i + vec2(1.0, 0.0)), f.x), mix(h12(i + vec2(0.0, 1.0)), h12(i + vec2(1.0, 1.0)), f.x), f.y); }
@@ -47,9 +49,20 @@ void main(){
   // the glass: same per-axis bow as the computer screen, so lines near the edges bend and the corners swell
   vec2 b = c * (1.0 + uBend * vec2(4.0 * c.y * c.y, 4.0 * c.x * c.x));
   vec2 bp = (b + 0.5) * uRes;                                                  // bent css px
-  float dEdge = sdRB(px - 0.5 * uRes, 0.5 * uRes, uRad);                        // < 0 inside the screen
-  float outside = smoothstep(-0.8, 0.8, dEdge);
   float dark = 0.0, light = 0.0;
+  // depth: the picture sits on a curved tube, so light falls away towards every edge along a bowed shape —
+  // the sides bulge out, the corners pull in — and the falloff takes a warm brown cast instead of going black
+  vec2 db = c * (1.0 + uDBend * vec2(4.0 * c.y * c.y, 4.0 * c.x * c.x));
+  float m = min(uRes.x, uRes.y);
+  // sides carry the full depth; the top and bottom edges (where the nav sits) take a thinner, softer shade;
+  // where they meet, the shades multiply, so the corners stay darkest
+  vec2 dEdge = 0.5 * uRes - abs(db * uRes);                                     // px to the bowed edge, per axis
+  float ex = 1.0 - smoothstep(0.0, uDepthW * m, dEdge.x);
+  float ey = 1.0 - smoothstep(0.0, uDepthW * m * 0.55, dEdge.y);
+  ex = ex * ex * ex; ey = ey * ey * ey * 0.7;
+  float depth = uDepth * (1.0 - (1.0 - ex) * (1.0 - ey));
+  depth += 0.28 * uDepth * smoothstep(0.55, 1.5, length(db * 2.0));             // a broad falloff to the corners
+
   // scanlines (thinner where the page is bright is impossible to know here, so a steady, gentle line) + grille
   float scan = 0.5 + 0.5 * sin(bp.y * 6.28318 / uScanP);
   dark += uScan * scan;
@@ -67,25 +80,19 @@ void main(){
   light += uBand * roll;
   // curved dark falloff to the corners, and the bezel's shade just inside the edge
   dark += uVig * smoothstep(0.62, 1.45, length(b * 2.0));
-  dark += 0.3 * (1.0 - smoothstep(0.0, uBezel, -dEdge)) * (1.0 - smoothstep(0.0, uBezel, -dEdge));
-  // reflections on the glass: a window up left, a broad sheen, a smudge and specks of dust
+  // faint smudge and dust on the glass (window reflection and sheen removed)
   vec2 rp = c * vec2(uRes.x / uRes.y, 1.0);
   float asp = uRes.x / uRes.y;
   float smudge = vn(rp * 4.0 + 3.1) * (0.4 + 0.6 * vn(rp * 13.0 + 7.7));
-  float win = 1.0 - smoothstep(0.0, 0.07, sdRB(rp - vec2(-0.2 * asp, -0.26), vec2(0.15, 0.1), 0.025));
-  win *= 0.55 + 0.45 * step(0.012, abs(rp.x + 0.2 * asp));
-  float sheen = smoothstep(0.85, 0.0, length(c - vec2(-0.38, -0.5)));
   float dust = step(0.9985, h12(floor(px / 2.0) + 11.0));
-  light += uRefl * (win * (0.03 + 0.05 * smudge) + sheen * (0.02 + 0.04 * smudge) + smudge * 0.01 + dust * 0.06);
+  light += uRefl * (smudge * 0.01 + dust * 0.06);
   // a faint 55 Hz flicker, like the tube
   dark += uFlick * (0.5 + 0.5 * sin(uTime * 55.0));
-  dark = clamp(dark, 0.0, 0.92); light = clamp(light, 0.0, 0.3);
+  dark = clamp(dark, 0.0, 0.92); light = clamp(light, 0.0, 0.3); depth = clamp(depth, 0.0, 0.9);
   vec3 lc = vec3(1.0, 0.95, 0.86);                                            // aged white phosphor, as on the computer
-  float a = clamp(dark + light, 0.0, 1.0);
-  vec4 col = vec4(lc * light, a);
-  // outside the rounded screen: the bezel, solid
-  col = mix(col, vec4(0.0, 0.0, 0.0, 1.0), outside);
-  gl_FragColor = col;
+  // premultiplied: the page shows through by (1 - a); scanlines etc. darken to black, the depth to warm brown
+  float a = clamp(dark + light + depth, 0.0, 1.0);
+  gl_FragColor = vec4(lc * light + uTint * depth, a);
 }`;
 
   let cv = null, gl = null, prog = null, U = {}, raf = 0, t0 = performance.now(), w = 0, h = 0, dpr = 1;
@@ -102,8 +109,9 @@ void main(){
     const buf = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, buf);
     gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 1, -1, -1, 1, -1, 1, 1, -1, 1, 1]), gl.STATIC_DRAW);
     const loc = gl.getAttribLocation(prog, 'p'); gl.enableVertexAttribArray(loc); gl.vertexAttribPointer(loc, 2, gl.FLOAT, false, 0, 0);
-    ['uRes', 'uDpr', 'uTime', 'uBend', 'uRad', 'uBezel', 'uScanP', 'uScan', 'uGrille', 'uVig', 'uWash', 'uGrain', 'uCell', 'uBand', 'uRefl', 'uFlick'].forEach(n => (U[n] = gl.getUniformLocation(prog, n)));
-    gl.uniform1f(U.uBend, CFG.bend); gl.uniform1f(U.uScanP, CFG.scanPeriod); gl.uniform1f(U.uScan, CFG.scan);
+    ['uRes', 'uTint', 'uDpr', 'uTime', 'uBend', 'uDBend', 'uDepth', 'uDepthW', 'uScanP', 'uScan', 'uGrille', 'uVig', 'uWash', 'uGrain', 'uCell', 'uBand', 'uRefl', 'uFlick'].forEach(n => (U[n] = gl.getUniformLocation(prog, n)));
+    gl.uniform1f(U.uBend, CFG.bend); gl.uniform1f(U.uDBend, CFG.depthBend); gl.uniform1f(U.uDepth, CFG.depth);
+    gl.uniform1f(U.uDepthW, CFG.depthW); gl.uniform3f(U.uTint, CFG.edgeTint[0], CFG.edgeTint[1], CFG.edgeTint[2]); gl.uniform1f(U.uScanP, CFG.scanPeriod); gl.uniform1f(U.uScan, CFG.scan);
     gl.uniform1f(U.uGrille, CFG.grille); gl.uniform1f(U.uVig, CFG.vignette); gl.uniform1f(U.uWash, CFG.wash);
     gl.uniform1f(U.uGrain, CFG.grain); gl.uniform1f(U.uCell, CFG.cell); gl.uniform1f(U.uBand, CFG.band);
     gl.uniform1f(U.uRefl, CFG.refl); gl.uniform1f(U.uFlick, rm ? 0 : CFG.flicker);
@@ -118,8 +126,6 @@ void main(){
     cv.width = Math.round(w * dpr); cv.height = Math.round(h * dpr);
     gl.viewport(0, 0, cv.width, cv.height);
     gl.uniform2f(U.uRes, w, h); gl.uniform1f(U.uDpr, dpr);
-    const small = w < 640;
-    gl.uniform1f(U.uRad, small ? 14 : CFG.radius); gl.uniform1f(U.uBezel, small ? 24 : CFG.bezel);
     draw(performance.now());
   }
   function draw(now) { gl.uniform1f(U.uTime, rm ? 0 : (now - t0) / 1000); gl.drawArrays(gl.TRIANGLES, 0, 6); }
