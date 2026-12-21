@@ -1,6 +1,14 @@
 # Portfolio — update for Claude Code
 
-## Latest: Phase 2 — cheaper CRT layers
+## Latest: Scroll workbench + one list of sticky stops
+- **Workbench: open the page with `?tune=1`** (`?tune=0` leaves it; remembered for the browser session; visitors never get it, the file isn't even requested). Left panel: a slider for every scroll parameter (wheel speed, lead caps, smoothing, stop hold, stop press, soft multipliers, line/arrow px), switches for custom scrolling and sticky stops (turn them off to compare against native scrolling), a CRT-warp switch (the warp bends the panel itself), a row per stop, a live readout (position, target, hold / press progress, next stop up and down, event log) and the config JSON. Right edge: a map of the whole page with every stop as a tick and the viewport as a box (click to jump). Backtick (`` ` ``) hides/shows it all.
+- **Stops are one list now** (`window.__detents` -> `__scrollFeel.collect()`): each has an `id`, a `label`, a position and a strength. Built-in (on): `hero-cards`, `hero-map`, `hero-case`, `case-2`, `case-3`, `cases-end`, `articles-block` (same positions and behaviour as before). In tuning mode there are also candidates, off until ticked: where each nav link lands (`nav-map`, `nav-work`, `nav-articles`, `nav-testimonials`). Per stop in the panel: on/off, **hard / soft** (soft scales the hold and press by `softHold` / `softPress`) and an **offset in px** that moves it.
+- **Saving a tune:** values persist in that browser while tuning. "Copy config" gives JSON (`{ cfg, stops }`) to paste back; "Copy share link" gives a URL (`?tune=1&scroll=...`) that applies the same settings anywhere; "Apply JSON" loads edited JSON. To make a tune the site default, put the numbers into `DEFAULTS` in `scroll-feel.js` (and a stop's `strength` where the component registers it).
+- Defaults are unchanged: with no overrides the engine behaves exactly as before.
+- Tests: `tests/scroll.spec.js` (stop registry, workbench, hold/press/release maths, switched-off and offset stops, native mode).
+
+
+## Previous: Phase 2 — cheaper CRT layers
 - **Warp resize** (`crt-warp.js`): a burst of resize events (window drag, phone address bar sliding while scrolling) is collapsed into one rebuild 150 ms after the last, instead of re-encoding 5 images per event (30 events: 150 encodes -> 5). The outline pass skips the distance maths for the ~all pixels that are fully clear, so a rebuild is ~40% faster (55 -> 34 ms at 1440x900) with identical output.
 - **Glass** (`crt-glass.js`): no drawing while the 3D computer entrance holds the page (it is invisible then); render scale cap 2x -> 1.5x (1x once the warp governor is on `off`, i.e. weak/touch devices); a lost-and-restored WebGL context no longer stacks a second glass canvas on the page.
 - **Not done on purpose:** a shared scheduler for the nav / geometry loops. Measured at idle: ~63 rAF requests/s and ~85 `getBoundingClientRect` calls/s in total (about one loop's worth) and 6-40 ms/s of script, so the gain doesn't justify touching the tuned nav state machine.

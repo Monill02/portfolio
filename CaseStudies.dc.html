@@ -399,8 +399,8 @@ class Component extends DCLogic {
     (window.__detents = window.__detents || {}).cases = () => {
       const tr = this.track(), g = this.state.geo; if (!tr || !g || this.state.mobile) return [];
       const n = CASES.length, per = Math.max(1, g.trackH - g.stickH) / n, y0 = (this.trTop != null ? this.trTop : tr.getBoundingClientRect().top + window.scrollY) - g.top, out = [];   // cached offset: runs on every wheel event
-      for (let i = 1; i < n; i++) out.push(y0 + i * per + per * 0.12);
-      out.push(y0 + n * per);
+      for (let i = 1; i < n; i++) out.push({ id: 'case-' + (i + 1), label: 'Case ' + (i + 1) + ' in place', y: y0 + i * per + per * 0.12 });
+      out.push({ id: 'cases-end', label: 'Case studies end', y: y0 + n * per });
       return out;
     };
   }

@@ -870,11 +870,30 @@ class Component extends DCLogic {
         if (pin) {
           // cached pin offset (this runs on every wheel event; a layout read here forced a reflow per event)
           const base = (this.G ? this.G.pinTop : pin.getBoundingClientRect().top + window.scrollY) - this.state.navH + vh * C.pinVh;
-          [TL.close - 0.06, TL.dissolve[1] + 0.08, TL.end + 0.02].forEach(x => out.push(base + vh * x));
+          [['hero-cards', 'Hero: cards closed', TL.close - 0.06], ['hero-map', 'Hero: Work Map formed', TL.dissolve[1] + 0.08], ['hero-case', 'Hero: case card', TL.end + 0.02]]
+            .forEach(([id, label, x]) => out.push({ id, label, y: base + vh * x }));
         }
-      } else ['[data-screen-label="Work Map"]', '#work'].forEach(s => { const e = document.querySelector(s); if (e) out.push(e.getBoundingClientRect().top + window.scrollY - this.state.navH); });
+      } else [['map-top', 'Work Map top', '[data-screen-label="Work Map"]'], ['work-top', 'Case studies top', '#work']].forEach(([id, label, sel]) => { const e = document.querySelector(sel); if (e) out.push({ id, label, y: e.getBoundingClientRect().top + window.scrollY - this.state.navH }); });
       const tk = document.querySelector('[data-screen-label="Articles + Testimonials"]');
-      if (tk) out.push((this.G && this.G.tkTop !== undefined ? this.G.tkTop : tk.getBoundingClientRect().top + window.scrollY) - this.state.navH);
+      if (tk) out.push({ id: 'articles-block', label: 'Articles + Testimonials', y: (this.G && this.G.tkTop !== undefined ? this.G.tkTop : tk.getBoundingClientRect().top + window.scrollY) - this.state.navH });
+      return out;
+    };
+    // Candidate stops for the scroll workbench: where each nav link lands. Off until switched on there, and only computed in
+    // tuning mode (they read layout), so visitors never pay for them.
+    window.__detents.sections = () => {
+      if (!(window.__scrollFeel && window.__scrollFeel.tuning)) return [];
+      const top = this.state.navH || 0, vh = window.innerHeight, max = document.documentElement.scrollHeight - vh, out = [];
+      NAV.forEach(n => {
+        if (n.id === 'stats' || n.id === 'contact') return;
+        let y = null;
+        if (n.id === 'map') y = window.__navY('map', true);
+        else {
+          const el = document.getElementById(n.id); if (!el) return;
+          const b = el.getBoundingClientRect(), avail = vh - top;
+          y = window.scrollY + b.top - top - ((n.id === 'articles' || n.id === 'testimonials') ? Math.max(0, (avail - b.height) / 2) : 0);
+        }
+        if (y != null) out.push({ id: 'nav-' + n.id, label: 'Nav: ' + n.label, y: Math.max(0, Math.min(max, y)), candidate: true });
+      });
       return out;
     };
     this.measureNav();
