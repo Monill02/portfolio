@@ -1,0 +1,16 @@
+{
+  "name": "portfolio",
+  "private": true,
+  "description": "Monil's portfolio. The site itself is static (no build step); this package only holds the test tooling.",
+  "scripts": {
+    "serve": "node tests/static-server.js",
+    "test": "playwright test",
+    "test:smoke": "playwright test tests/smoke.spec.js",
+    "test:visual": "playwright test tests/visual.spec.js",
+    "test:perf": "playwright test tests/perf.spec.js",
+    "test:update": "playwright test tests/visual.spec.js --update-snapshots"
+  },
+  "devDependencies": {
+    "@playwright/test": "1.63.0"
+  }
+}

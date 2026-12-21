@@ -1,0 +1,33 @@
+name: checks
+
+# Runs on every push and pull request. Vercel still deploys on push to main; these checks tell you, before or right
+# after, whether the page still boots, still looks the same, and is not doing more work than its budget allows.
+on:
+  push:
+  pull_request:
+
+jobs:
+  smoke-visual-perf:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npx playwright install --with-deps chromium
+      - name: Smoke + visual + performance
+        run: npm test
+        env:
+          CI: 'true'
+      - name: Keep the report when something fails
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: playwright-report
+          path: |
+            playwright-report/
+            test-results/
+          retention-days: 7

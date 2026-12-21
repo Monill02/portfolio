@@ -1,8 +1,8 @@
 // Glyph figure — ASCII renderer ported from the prototype (index.html). Look is locked; see HANDOFF.md.
 (function () {
-  // Same three.js build the computer entrance (and its loaders) import, so the library is downloaded
-  // and initialised once instead of twice. Same version (0.169.0), same output.
-  const THREE_URL = 'https://cdn.jsdelivr.net/npm/three@0.169.0/+esm';
+  // Same three.js build the computer entrance (and its loaders) import (via the import map), so the library is
+  // downloaded and initialised once instead of twice. Version 0.169.0.
+  const THREE_URL = 'three';   // vendored, resolved by the page's import map
   const LOOK = { rows: 184, aspect: 0.43, gamma: 1.5, iridescence: 0.08, split: 1.54, fringe: 0, flicker: 0.01, rain: 0, scanlines: 0.1, glitch: 3, edges: 0.01, detail: 0.3, headContrast: 1.95, bodyDim: 0.96, photo: 0.61, cavity: 0.4, bgDots: 0.155, fill: 0.94, zoom: 1.5, bottomPad: 0, turnEase: 0.6, sway: 3.2 };
   // Yaw: 180 = back to camera, 90 = profile, 0 = facing camera.
   const INTRO_FROM = 122, INTRO_TO = 80, INTRO_MS = 1800, END_DEG = 0;
@@ -483,7 +483,22 @@ function makeAtlas(cw, ch) {
       window.FIGURE = { params: P, state, charset: CHARSET, ramp: RAMP, uniforms: asciiMat.uniforms, relayout: layout, sync: syncUniforms, setDissolve, controller: ctrl };
       setDissolve(dissolve);
       if (pending) { const o = pending; pending = null; reveal(o); }
-    })().catch(err => console.error('[GlyphFigure]', err));
+    })().catch(err => {
+      console.error('[GlyphFigure]', err);
+      // three.js, the model or WebGL failed: show the portrait the figure is projected from, so the hero is never an empty hole
+      if (dead || container.querySelector('[data-figure-fallback]')) return;
+      try { if (renderer) renderer.dispose(); } catch (e) {}
+      const im = document.createElement('img');
+      im.setAttribute('data-figure-fallback', '1');
+      im.alt = canvas.getAttribute('aria-label') || '';
+      im.src = opts.photoUrl || 'assets/figure/photo.jpg';
+      im.style.cssText = 'position:absolute;inset:0;width:100%;height:100%;display:block;object-fit:contain;object-position:50% 100%;filter:grayscale(1) contrast(1.1);opacity:0;transition:opacity 600ms steps(6);';
+      canvas.replaceWith(im);
+      requestAnimationFrame(() => { im.style.opacity = '0.9'; });
+      dead = true; running = false; if (raf) { cancelAnimationFrame(raf); raf = 0; }
+      if (ro) ro.disconnect(); if (io) io.disconnect(); if (onWin) window.removeEventListener('resize', onWin);
+      window.dispatchEvent(new CustomEvent('figure:fallback', { detail: { error: String(err && err.message || err) } }));
+    });
     return ctrl;
   }
   window.GlyphFigure = { mount, LOOK, INTRO_FROM, INTRO_TO };

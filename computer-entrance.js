@@ -4,9 +4,10 @@
    button. On enter the camera arcs round to face the screen and dollies in until the
    picture covers the viewport; the picture flattens into the page's own colour and the
    real page (DOM underneath) tunes in through a crossfade. */
-const THREE_URL = 'https://cdn.jsdelivr.net/npm/three@0.169.0/+esm';
-const GLTF_URL = 'https://cdn.jsdelivr.net/npm/three@0.169.0/examples/jsm/loaders/GLTFLoader.js/+esm';
-const ROOM_URL = 'https://cdn.jsdelivr.net/npm/three@0.169.0/examples/jsm/environments/RoomEnvironment.js/+esm';
+// three.js is vendored (assets/vendor) and mapped by the page's import map, so every module shares one copy
+const THREE_URL = 'three';
+const GLTF_URL = new URL('assets/vendor/three/examples/jsm/loaders/GLTFLoader.js', document.baseURI).href;
+const ROOM_URL = new URL('assets/vendor/three/examples/jsm/environments/RoomEnvironment.js', document.baseURI).href;
 const MODEL_URL = new URL('assets/computer.glb', document.baseURI).href;
 const GRID_URL = new URL('screen-grid.json', document.baseURI).href;
 const KEY = 'computer-entered';

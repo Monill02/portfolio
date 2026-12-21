@@ -1,0 +1,68 @@
+{
+  "desktop": {
+    "work": {
+      "top": 5400,
+      "height": 3025
+    },
+    "articles": {
+      "top": 8417,
+      "height": 260
+    },
+    "testimonials": {
+      "top": 8910,
+      "height": 464
+    },
+    "contact": {
+      "top": 9473,
+      "height": 483
+    },
+    "page": {
+      "top": 0,
+      "height": 9956
+    }
+  },
+  "tablet": {
+    "work": {
+      "top": 3384,
+      "height": 3639
+    },
+    "articles": {
+      "top": 7015,
+      "height": 260
+    },
+    "testimonials": {
+      "top": 7408,
+      "height": 464
+    },
+    "contact": {
+      "top": 7935,
+      "height": 1090
+    },
+    "page": {
+      "top": 0,
+      "height": 9025
+    }
+  },
+  "mobile": {
+    "work": {
+      "top": 5064,
+      "height": 2680
+    },
+    "articles": {
+      "top": 7736,
+      "height": 172
+    },
+    "testimonials": {
+      "top": 7980,
+      "height": 341
+    },
+    "contact": {
+      "top": 8384,
+      "height": 960
+    },
+    "page": {
+      "top": 0,
+      "height": 9345
+    }
+  }
+}

@@ -1,5 +1,16 @@
 # Portfolio — update for Claude Code
 
+## Latest: Phase 1 — safety net, self-hosted libraries, CRT quality governor
+- **Self-hosted libraries.** React, three.js (+ GLTFLoader, RoomEnvironment) and IBM Plex Mono now live in `assets/vendor/` (same pinned versions: React 18.3.1, three 0.169.0). Nothing is fetched from unpkg, jsDelivr or Google any more. `index.html` has an import map (`three` -> vendored copy) shared by `glyph-figure.js` and `computer-entrance.js`. To upgrade a library, replace the file in `assets/vendor/` (React's SRI hashes are in `index.html` and `support.js`). `vercel.json` caches `/assets/vendor/*` for a year (immutable).
+- **Figure fallback.** If three.js, the model or WebGL fails, the hero shows the portrait (`assets/figure/photo.jpg`) instead of an empty space (`figure:fallback` event).
+- **CRT warp quality governor** (`crt-warp.js`). Tiers: `full` (4 taps) -> `lite` (2 taps) -> `off` (the glass layer's own curve). It samples frame times only while the visitor scrolls and steps down when the page stutters; a step down is remembered for the session, never up. Touch screens start on `off`. Force a tier with `?fx=full|lite|off` (disables the governor). At `full` the look is unchanged.
+- **Tests** (`npm install`, then `npm test`; `npx playwright install chromium` once):
+  - `tests/smoke.spec.js` — boots with no errors and **no third-party requests**, every section reachable, nav links land on their sections, figure + fallback, governor behaviour, mobile, computer-entrance flow.
+  - `tests/visual.spec.js` — screenshots (desktop / tablet / mobile x 5 sections, reduced motion, `?fx=off`) plus a layout-geometry check of section positions/heights (`tests/layout-baseline.json`). After an intentional design change run `npm run test:update` and commit the new baselines.
+  - `tests/perf.spec.js` — main-thread budget (script time, layouts and style recalcs per second, longest block) idle and while scrolling. Frame times are printed, not asserted (they depend on the GPU).
+  - `.github/workflows/ci.yml` runs all of it on every push / pull request. Baselines were generated on Linux; if the first CI run shows small pixel diffs, download the report artifact and run `npm run test:update` on that platform.
+
+
 Repo: Monill02/portfolio (branch: main) — Vercel auto-deploys on push.
 
 ## Instructions for Claude Code
