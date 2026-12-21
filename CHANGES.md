@@ -1,6 +1,13 @@
 # Portfolio — update for Claude Code
 
-## Latest: Phase 1 — safety net, self-hosted libraries, CRT quality governor
+## Latest: Phase 2 — cheaper CRT layers
+- **Warp resize** (`crt-warp.js`): a burst of resize events (window drag, phone address bar sliding while scrolling) is collapsed into one rebuild 150 ms after the last, instead of re-encoding 5 images per event (30 events: 150 encodes -> 5). The outline pass skips the distance maths for the ~all pixels that are fully clear, so a rebuild is ~40% faster (55 -> 34 ms at 1440x900) with identical output.
+- **Glass** (`crt-glass.js`): no drawing while the 3D computer entrance holds the page (it is invisible then); render scale cap 2x -> 1.5x (1x once the warp governor is on `off`, i.e. weak/touch devices); a lost-and-restored WebGL context no longer stacks a second glass canvas on the page.
+- **Not done on purpose:** a shared scheduler for the nav / geometry loops. Measured at idle: ~63 rAF requests/s and ~85 `getBoundingClientRect` calls/s in total (about one loop's worth) and 6-40 ms/s of script, so the gain doesn't justify touching the tuned nav state machine.
+- New tests in `tests/smoke.spec.js` ("CRT layers"): context restore leaves one glass layer; 30 resize events rebuild once; the glass is idle during the entrance.
+
+
+## Previous: Phase 1 — safety net, self-hosted libraries, CRT quality governor
 - **Self-hosted libraries.** React, three.js (+ GLTFLoader, RoomEnvironment) and IBM Plex Mono now live in `assets/vendor/` (same pinned versions: React 18.3.1, three 0.169.0). Nothing is fetched from unpkg, jsDelivr or Google any more. `index.html` has an import map (`three` -> vendored copy) shared by `glyph-figure.js` and `computer-entrance.js`. To upgrade a library, replace the file in `assets/vendor/` (React's SRI hashes are in `index.html` and `support.js`). `vercel.json` caches `/assets/vendor/*` for a year (immutable).
 - **Figure fallback.** If three.js, the model or WebGL fails, the hero shows the portrait (`assets/figure/photo.jpg`) instead of an empty space (`figure:fallback` event).
 - **CRT warp quality governor** (`crt-warp.js`). Tiers: `full` (4 taps) -> `lite` (2 taps) -> `off` (the glass layer's own curve). It samples frame times only while the visitor scrolls and steps down when the page stutters; a step down is remembered for the session, never up. Touch screens start on `off`. Force a tier with `?fx=full|lite|off` (disables the governor). At `full` the look is unchanged.

@@ -25,7 +25,8 @@
     refl: 0.0,            // glass reflections (off: no window or sheen on the glass)
     flicker: 0.012,
     fadeMs: 700,          // fades in as the page tunes in after the computer
-    maxDpr: 2,
+    maxDpr: 1.5,          // render scale cap: scanlines and cells are 3 css px, so 1.5x keeps them smooth at a 44% cheaper fill than 2x
+    maxDprSlow: 1,        // when the warp governor has stepped down to 'off' (a weak or touch device)
   };
   const rm = !!(window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches);
 
@@ -120,12 +121,19 @@ void main(){
     gl.uniform1f(U.uGrain, CFG.grain); gl.uniform1f(U.uCell, CFG.cell); gl.uniform1f(U.uBand, CFG.band);
     gl.uniform1f(U.uRefl, CFG.refl); gl.uniform1f(U.uFlick, rm ? 0 : CFG.flicker);
     cv.addEventListener('webglcontextlost', e => { e.preventDefault(); cancelAnimationFrame(raf); });
-    cv.addEventListener('webglcontextrestored', () => { setup(); size(); loop(); });
+    cv.addEventListener('webglcontextrestored', () => {
+      // rebuild on a fresh canvas and drop the dead one (otherwise a second glass layer would be stacked on the page)
+      const was = cv, on = was.classList.contains('on'); was.remove();
+      if (!setup()) return;
+      if (on) show();
+      size(); applyBend(); cancelAnimationFrame(raf); loop(performance.now());
+    });
     document.body.appendChild(cv);
     return true;
   }
   function size() {
-    dpr = Math.min(CFG.maxDpr, window.devicePixelRatio || 1);
+    const slow = typeof window.__crtWarpTier === 'function' && window.__crtWarpTier() === 'off';
+    dpr = Math.min(slow ? CFG.maxDprSlow : CFG.maxDpr, window.devicePixelRatio || 1);
     w = innerWidth; h = innerHeight;
     cv.width = Math.round(w * dpr); cv.height = Math.round(h * dpr);
     gl.viewport(0, 0, cv.width, cv.height);
@@ -137,8 +145,17 @@ void main(){
   function loop(now) {
     raf = requestAnimationFrame(loop);
     if (document.hidden || rm) return;
+    // the glass is invisible while the entrance holds the page (it comes back with the dive), so don't draw it then
+    const rc = document.documentElement.classList; if (rc.contains('ce-on') && !rc.contains('ce-dive')) return;
     if (now - last < 1000 / 30) return;            // 30 fps is plenty for shimmer, band and flicker
     last = now; draw(now);
+  }
+  let warped = false, diveK = 0, wasSlow = false;
+  // the curve the glass should have now: none when the page itself is bent by crt-warp.js, the dive's curve while diving in
+  function applyBend() {
+    if (!gl) return;
+    const k = diveK > 0 && !warped ? diveK : warped ? 0 : CFG.bend, kd = diveK > 0 && !warped ? diveK : warped ? 0 : CFG.depthBend;
+    gl.uniform1f(U.uBend, k); gl.uniform1f(U.uDBend, kd); draw(performance.now());
   }
   function show() { if (cv) cv.classList.add('on'); }
 
@@ -147,10 +164,10 @@ void main(){
     if (!setup()) return;
     size(); addEventListener('resize', size);
     // when crt-warp.js bends the whole page, the glass is bent with it: drop its own curve so it isn't bent twice
-    addEventListener('crt:warp', e => { const w = e.detail && e.detail.k > 0; gl.uniform1f(U.uBend, w ? 0 : CFG.bend); gl.uniform1f(U.uDBend, w ? 0 : CFG.depthBend); draw(performance.now()); });
+    addEventListener('crt:warp', e => { warped = !!(e.detail && e.detail.k > 0); diveK = 0; applyBend(); const slow = window.__crtWarpTier && window.__crtWarpTier() === 'off'; if (slow !== wasSlow) { wasSlow = slow; size(); } });
     // the dive into the computer: bend the glass like the page's warp will (same curve, applied the same way),
     // so nothing shifts when the warp takes over
-    addEventListener('computer:dive', () => { const k = window.__crtWarpK; if (k > 0) { gl.uniform1f(U.uBend, k); gl.uniform1f(U.uDBend, k); draw(performance.now()); } });
+    addEventListener('computer:dive', () => { const k = window.__crtWarpK; if (k > 0) { diveK = k; applyBend(); } });
     if (!rm) loop(performance.now());
     // with the computer entrance: tune in as the page is revealed; otherwise straight away
     if (window.__computerHold) addEventListener('computer:release', show, { once: false }); else requestAnimationFrame(show);

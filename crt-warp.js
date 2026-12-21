@@ -112,6 +112,9 @@
       for (let i = 0; i < W; i++) {
         const cx = (i + 0.5) / W - 0.5;
         const sx = cx * (1 + k * 4 * cy * cy) * vw, sy = cy * (1 + k * 4 * cx * cx) * vh;   // where this point samples
+        // fast path: a point that samples well inside the page view's straight edges (where its rounded corner can't
+        // reach) is fully clear. That is nearly every pixel, so the distance maths below only runs along the edge band.
+        if (Math.abs(sx) < vw / 2 - r - CFG.soft && Math.abs(sy) < vh / 2 - r - CFG.soft) continue;
         const a = Math.max(0, Math.min(1, (sd(sx, sy) + CFG.soft) / (2 * CFG.soft)));
         d[(j * W + i) * 4 + 3] = Math.round(255 * a);
       }
@@ -204,7 +207,10 @@
     apply(); panel();
     addEventListener('scroll', onScroll, { passive: true });
     if (!forced && tier !== 'off') governor();
-    addEventListener('resize', () => { field(); apply(); });
+    // Rebuilding the displacement fields re-encodes several images, so a burst of resize events (dragging a window edge, a
+    // phone's address bar sliding in and out while scrolling) is collapsed into one rebuild shortly after the last one.
+    let rz = 0;
+    addEventListener('resize', () => { clearTimeout(rz); rz = setTimeout(() => { rz = 0; field(); apply(); }, 150); });
     window.__crtWarpTierSet = setTier;
     // off while the 3D computer is showing; on as the page tunes in
     new MutationObserver(apply).observe(root, { attributes: true, attributeFilter: ['class'] });

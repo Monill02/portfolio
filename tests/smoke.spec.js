@@ -182,3 +182,45 @@ test.describe('first visit: skipping the entrance with Esc', () => {
     await expectNoFocusRing(page);
   });
 });
+
+test.describe('CRT layers: robustness and cost', () => {
+  test('a lost and restored WebGL context leaves exactly one glass layer', async ({ page }) => {
+    await page.goto('/?fx=off');
+    await ready(page);
+    await page.waitForSelector('#crt-glass.on');
+    await page.evaluate(() => { const gl = document.getElementById('crt-glass').getContext('webgl'); window.__lose = gl.getExtension('WEBGL_lose_context'); window.__lose.loseContext(); });
+    await page.waitForTimeout(300);
+    await page.evaluate(() => window.__lose.restoreContext());
+    await page.waitForFunction(() => document.querySelectorAll('#crt-glass').length === 1 && document.getElementById('crt-glass').classList.contains('on'), null, { timeout: 8000 });
+    expect(await page.locator('#crt-glass').count(), 'one glass canvas').toBe(1);
+    expect(page.problems).toEqual([]);
+  });
+
+  test('a burst of 30 resize events rebuilds the warp once, not 30 times', async ({ page }) => {
+    await page.goto('/?fx=full');
+    await ready(page);
+    await page.waitForTimeout(800);
+    await page.evaluate(() => { window.__enc = 0; const o = HTMLCanvasElement.prototype.toDataURL; HTMLCanvasElement.prototype.toDataURL = function () { window.__enc++; return o.apply(this, arguments); }; });
+    // a burst of 30 resize events in one go (what dragging a window edge or a phone's sliding address bar produces)
+    await page.evaluate(() => { for (let i = 0; i < 30; i++) dispatchEvent(new Event('resize')); });
+    await page.waitForTimeout(1500);
+    const enc = await page.evaluate(() => window.__enc);
+    // one rebuild = 4 field images + 1 outline = 5 encodes. Un-debounced it would be 30 x 5 = 150.
+    expect(enc, `image encodes after 30 resize events (got ${enc})`).toBeLessThanOrEqual(10);
+    expect(enc).toBeGreaterThanOrEqual(5);
+  });
+
+});
+
+test.describe('first visit: the glass while the entrance is showing', () => {
+  test.use({ skipEntrance: false });
+  test('does not draw while the computer entrance holds the page', async ({ page }) => {
+    await page.addInitScript(() => { window.__glDraws = 0; const o = WebGLRenderingContext.prototype.drawArrays; WebGLRenderingContext.prototype.drawArrays = function () { if (this.canvas && this.canvas.id === 'crt-glass') window.__glDraws++; return o.apply(this, arguments); }; });
+    await page.goto('/');
+    await page.locator('button', { hasText: /click to enter/i }).first().waitFor({ state: 'visible', timeout: 45_000 });
+    const a = await page.evaluate(() => window.__glDraws);
+    await page.waitForTimeout(2000);
+    const b = await page.evaluate(() => window.__glDraws);
+    expect(b - a, 'glass draws during 2 s on the entrance').toBeLessThanOrEqual(2);
+  });
+});
