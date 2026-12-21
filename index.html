@@ -111,6 +111,9 @@ html.nv-pre [data-nv="wrap"],html.nv-pre [data-nv="cmp"]{visibility:hidden;}
 <script src="crt-warp.js"></script>
 <style>
 html.ce-on, html.ce-on body{overflow:hidden !important;height:100%;}
+/* computer-entrance.js hands keyboard focus to the hero <main> (tabindex=-1) when it finishes, so keyboard and screen-reader
+   users continue inside the page. <main> is not interactive: it must not paint a browser focus ring around the whole page. */
+main[tabindex="-1"]:focus,main[tabindex="-1"]:focus-visible{outline:none;}
 html.ce-pre:not(.ce-cover-off) body::after{content:"";position:fixed;inset:0;z-index:2147483000;background:radial-gradient(120% 90% at 50% 45%,#1c1d21 0%,#141518 60%);}
 </style>
 <script>try{if(sessionStorage.getItem('computer-entered')!=='1'){window.__computerHold=true;document.documentElement.classList.add('ce-pre','ce-on');setTimeout(function(){if(!window.COMPUTER){window.__computerHold=false;document.documentElement.classList.add('ce-cover-off');document.documentElement.classList.remove('ce-on');}},6000);}}catch(e){}</script>

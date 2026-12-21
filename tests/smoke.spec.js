@@ -142,6 +142,17 @@ test.describe('CRT warp quality governor', () => {
   });
 });
 
+// The entrance hands keyboard focus to the hero <main> (accessibility); that must not paint a browser focus ring around the page.
+async function expectNoFocusRing(page) {
+  await page.waitForTimeout(400);
+  const r = await page.evaluate(() => {
+    const el = document.activeElement, cs = el && getComputedStyle(el);
+    return { tag: el && el.tagName, focusVisible: !!el && el.matches(':focus-visible'), outlineStyle: cs && cs.outlineStyle, outlineWidth: cs && cs.outlineWidth };
+  });
+  expect(r.tag, 'focus lands on the page, not the removed entrance button').toBe('MAIN');
+  expect(r.outlineStyle === 'none' || parseFloat(r.outlineWidth) === 0, `no focus ring on the hero after the entrance (got ${JSON.stringify(r)})`).toBe(true);
+}
+
 test.describe('first visit: computer entrance', () => {
   test.use({ skipEntrance: false });
   test('shows the entrance, enters, and releases the page', async ({ page }) => {
@@ -153,7 +164,21 @@ test.describe('first visit: computer entrance', () => {
     await page.waitForFunction(() => !document.documentElement.classList.contains('ce-on'), null, { timeout: 30_000 });
     await ready(page);
     expect(await page.evaluate(() => sessionStorage.getItem('computer-entered'))).toBe('1');
+    await expectNoFocusRing(page);
     expect(page.external).toEqual([]);
     expect(page.problems).toEqual([]);
+  });
+});
+
+test.describe('first visit: skipping the entrance with Esc', () => {
+  test.use({ skipEntrance: false });
+  test('leaves no focus ring on the hero', async ({ page }) => {
+    await page.goto('/');
+    const btn = page.locator('button', { hasText: /click to enter/i }).first();
+    await expect(btn).toBeEnabled({ timeout: 45_000 });
+    await page.keyboard.press('Escape');
+    await page.waitForFunction(() => !document.documentElement.classList.contains('ce-on'), null, { timeout: 30_000 });
+    await ready(page);
+    await expectNoFocusRing(page);
   });
 });
