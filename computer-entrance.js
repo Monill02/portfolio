@@ -71,7 +71,10 @@ const css = `
 #ce-enter:hover .ce-face,#ce-enter:focus-visible .ce-face,#ce-entrance.hot #ce-enter .ce-face{background:#fff;border-color:#fff;color:#111}
 #ce-enter>*{visibility:hidden}
 #ce-enter{border-radius:2px}
-#ce-entrance::after{content:"";position:absolute;inset:0;pointer-events:none;background:radial-gradient(110% 85% at 48% 42%,transparent 55%,rgba(0,0,0,.42) 100%)}`;
+#ce-entrance::after{content:"";position:absolute;inset:0;pointer-events:none;background:radial-gradient(110% 85% at 48% 42%,transparent 55%,rgba(0,0,0,.42) 100%)}
+#ce-entrance.zooming::after{opacity:calc(1 - var(--ce-glass,0))}
+/* the tube's outline while diving in: black beyond a rounded, bowed edge that settles on the page's own outline */
+#ce-frame{position:fixed;left:0;top:0;width:100vw;height:100vh;pointer-events:none;z-index:2147483003;display:block}`;
 let entrance, ui, enterBtn, skipBtn;
 function buildDOM() {
   if (entrance) return;
@@ -124,6 +127,8 @@ const toTop = () => { try { window.scrollTo({ top: 0, behavior: 'instant' }); } 
 /* ---------- state ---------- */
 let state = 'off';   // off → loading → idle → zooming → revealing → done
 let S = null, SCREEN = null;
+let btnLabel = null, scr = null, wasHot = false;   // "Click to enter" glitch on hover (null = the plain label)
+let frameCv = null, frameUV = null;                // the dive's tube outline
 let hot = false, btnHot = false, hover = 0, powerT0 = 0, last = 0, zoom = null, raf = 0, revealT = 0;
 const pointer = { down: null };
 
@@ -342,6 +347,32 @@ function clockText() {
   try { return new Intl.DateTimeFormat('en-US', { hour: 'numeric', minute: '2-digit', timeZone: CFG.timeZone }).format(new Date()); }
   catch (e) { return new Intl.DateTimeFormat('en-US', { hour: 'numeric', minute: '2-digit' }).format(new Date()); }
 }
+const LABEL = 'Click to enter';
+/* the site's text glitch (hud-motion.js textScramble), played on the canvas label: letters scramble through
+   glyphs left to right and lock in, same timings */
+function startScramble(now) {
+  const S0 = (window.HUDMotion && window.HUDMotion.CONFIG && window.HUDMotion.CONFIG.scramble) ||
+    { glyphMs: 40, cycles: [3, 6], charStagger: 30, total: [600, 900], maxGlyphMs: 100, glyphs: 'ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789#%/_' };
+  const chars = Array.from(LABEL), n = chars.length;
+  const s = Math.min(S0.charStagger, (S0.total[1] - S0.cycles[1] * S0.glyphMs) / Math.max(1, n - 1));
+  let g = S0.glyphMs;
+  if ((n - 1) * s + S0.cycles[1] * g < S0.total[0]) g = Math.min(S0.maxGlyphMs, (S0.total[0] - (n - 1) * s) / S0.cycles[1]);
+  const rint = (a, b) => a + Math.floor(Math.random() * (b - a + 1));
+  scr = { t0: now, g, glyphs: S0.glyphs, plan: chars.map((ch, i) => ({ ch, start: i * s, lock: ch === ' ' ? 0 : i * s + rint(S0.cycles[0], S0.cycles[1]) * g, k: -1, cur: ' ' })) };
+}
+function stepScramble(now) {
+  if (!scr) return;
+  const t = now - scr.t0; let changed = false, done = true;
+  const out = scr.plan.map(q => {
+    let c;
+    if (t >= q.lock) c = q.ch;
+    else { done = false; if (t < q.start) c = '\u00a0'; else { const k = ((t - q.start) / scr.g) | 0; if (k !== q.k) { q.k = k; q.cur = scr.glyphs[(Math.random() * scr.glyphs.length) | 0]; } c = q.cur; } }
+    return c;
+  }).join('');
+  if (done) { scr = null; if (btnLabel !== null) { btnLabel = null; changed = true; } }
+  else if (out !== btnLabel) { btnLabel = out; changed = true; }
+  if (changed && S && S.scrTex) S.scrTex[1].draw(S.clock);   // the hot texture is the one on screen while hovered
+}
 function makeScreenTex(THREE, hotState, aspect, aniso) {
   const W = 2048, H = Math.round(W / aspect);
   const c = document.createElement('canvas'); c.width = W; c.height = H;
@@ -371,7 +402,14 @@ function makeScreenTex(THREE, hotState, aspect, aniso) {
     }
     x.fillStyle = hotState ? '#0b0b0b' : ink; x.textAlign = 'center'; x.textBaseline = 'middle';
     x.font = `${Math.round(0.064 * H)}px "Redaction", serif`;
-    x.fillText('Click to enter', (bl + br) / 2, (bt + bb) / 2 + 0.004 * H);
+    const lx = (bl + br) / 2, ly = (bt + bb) / 2 + 0.004 * H;
+    if (!btnLabel) x.fillText(LABEL, lx, ly);
+    else {
+      // glitching: every letter keeps the box of its final glyph, so the label never shifts (as the page's text does)
+      const adv = Array.from(LABEL, ch => x.measureText(ch).width), tw = adv.reduce((a, b) => a + b, 0);
+      let cx = lx - tw / 2;
+      Array.from(LABEL).forEach((ch, i) => { x.fillText(btnLabel[i] || ch, cx + adv[i] / 2, ly); cx += adv[i]; });
+    }
     // status row
     const fy = 0.943 * H, fs = Math.round(0.044 * H), sq = 0.04 * H;
     x.textBaseline = 'alphabetic';
@@ -533,6 +571,51 @@ function placeButton(opacity) {
   enterBtn.style.opacity = opacity.toFixed(3);
 }
 
+/* ---------- the tube's outline during the dive ----------
+   The landing page sits behind the same glass: bent by crt-warp.js (curve k) and cut off by a black, rounded outline.
+   While the camera dives in, everything outside the screen's opening fades to black, and the opening's edge
+   morphs into the page's outline, so the last frame of the dive is the frame the page is shown in. */
+function frameStart() {
+  const vw = innerWidth, vh = innerHeight, dpr = Math.min(2, devicePixelRatio || 1);
+  if (!frameCv) { frameCv = document.createElement('canvas'); frameCv.id = 'ce-frame'; frameCv.setAttribute('aria-hidden', 'true'); }
+  frameCv.width = Math.round(vw * dpr); frameCv.height = Math.round(vh * dpr); frameCv.__dpr = dpr;
+  document.body.appendChild(frameCv);
+  // points around a rounded rectangle (the page view, corner radius as in crt-warp.js), as shares of the view
+  const r = 0.035 * Math.min(vw, vh), k = window.__crtWarpK || 0, pts = [], per = 28, arc = 7;
+  const side = (x0, y0, x1, y1) => { for (let i = 0; i < per; i++) { const f = i / per; pts.push([x0 + (x1 - x0) * f, y0 + (y1 - y0) * f]); } };
+  const corner = (cx, cy, a0) => { for (let i = 0; i < arc; i++) { const a = a0 + (Math.PI / 2) * i / arc; pts.push([cx + r * Math.cos(a), cy + r * Math.sin(a)]); } };
+  const L = -vw / 2, R = vw / 2, T = -vh / 2, B = vh / 2;
+  side(L + r, T, R - r, T); corner(R - r, T + r, -Math.PI / 2);
+  side(R, T + r, R, B - r); corner(R - r, B - r, 0);
+  side(R - r, B, L + r, B); corner(L + r, B - r, Math.PI / 2);
+  side(L, B - r, L, T + r); corner(L + r, T + r, Math.PI);
+  frameUV = pts.map(([px, py]) => {
+    const sx = px / vw, sy = py / vh;
+    // the page's edge on screen: the screen point whose warp sample lands on this edge point
+    let x = sx, y = sy; for (let i = 0; i < 12; i++) { x = sx / (1 + k * 4 * y * y); y = sy / (1 + k * 4 * x * x); }
+    return { u: sx + 0.5, v: sy + 0.5, tx: (x + 0.5) * vw, ty: (y + 0.5) * vh };
+  });
+}
+function frameDraw(B) {
+  if (!frameCv || !frameUV || !S) return;
+  const x = frameCv.getContext('2d'), d = frameCv.__dpr, W = frameCv.width, H = frameCv.height;
+  const a = smooth(0.2, 0.7, B), w = smooth(0.42, 1, B);
+  x.setTransform(1, 0, 0, 1, 0, 0); x.clearRect(0, 0, W, H);
+  if (a <= 0) return;
+  const v = new S.THREE.Vector3(), q = {};
+  x.setTransform(d, 0, 0, d, 0, 0);
+  x.beginPath(); x.rect(-4, -4, W / d + 8, H / d + 8);
+  frameUV.forEach((p, i) => {
+    toPx(screenPoint(picI(p.u), picJ(p.v), v), S.camera, q);
+    const px = q.x + (p.tx - q.x) * w, py = q.y + (p.ty - q.y) * w;
+    if (i) x.lineTo(px, py); else x.moveTo(px, py);
+  });
+  x.closePath();
+  x.fillStyle = `rgba(0,0,0,${a.toFixed(3)})`; x.fill('evenodd');
+}
+function frameEnd() { if (frameCv && frameCv.parentNode) frameCv.parentNode.removeChild(frameCv); }
+function diveGlass(o) { html.style.setProperty('--ce-glass', o.toFixed(3)); }
+
 /* ---------- enter ---------- */
 function enter() {
   if (state !== 'idle') return;
@@ -551,6 +634,9 @@ function enter() {
   for (let k = 0; k < 24; k++) { const mid = (lo + hi) / 2; if (covers(mid, frame, probe)) lo = mid; else hi = mid; }
   const d1 = Math.max(0.02, lo);
   const off = camera.position.clone().sub(C), d0 = off.length(), dir0 = off.normalize();
+  // the page's glass and outline join the dive (see frameStart)
+  html.classList.add('ce-dive'); diveGlass(0); frameStart();
+  dispatchEvent(new CustomEvent('computer:dive'));
   zoom = { t0: performance.now(), C, n, up, d0, d1, dir0, fromLook: S.lookTarget.clone(), q: new THREE.Quaternion().setFromUnitVectors(dir0, n), qI: new THREE.Quaternion(), qT: new THREE.Quaternion(), dir: new THREE.Vector3(), upV: new THREE.Vector3() };
   toTop();
   // watchdog: if the frame loop stalls (throttled tab, GPU hiccup) never leave the page locked
@@ -559,7 +645,9 @@ function enter() {
 
 function startReveal(now) {
   state = 'revealing'; revealT = now;
+  diveGlass(1);
   releasePage(); toTop();           // page is live underneath; hero intro starts as it tunes in
+  frameEnd();                       // the page's own outline (crt-warp.js) takes over in this same frame
   entrance.classList.add('revealing');
   setTimeout(finishEnter, CFG.revealMs + 30);
 }
@@ -567,6 +655,8 @@ function teardown() {
   cancelAnimationFrame(raf); raf = 0;
   disposeSession(S); S = null; zoom = null;
   entrance.hidden = true; entrance.classList.remove('zooming', 'hot', 'revealing');
+  frameEnd(); html.classList.remove('ce-dive'); html.style.removeProperty('--ce-glass');
+  btnLabel = null; scr = null; wasHot = false;
   enterBtn.style.cssText = ''; hot = btnHot = false;
 }
 function finishEnter() {
@@ -601,6 +691,8 @@ function tickInner(now) {
   U.uPower.value = reduceMotion ? 1 : clamp01((now - powerT0) / CFG.powerOnMs);
   const isHot = state === 'idle' && (hot || btnHot);
   entrance.classList.toggle('hot', isHot);
+  if (isHot && !wasHot && !reduceMotion) startScramble(now);
+  wasHot = isHot; stepScramble(now);
   hover += ((isHot ? 1 : 0) - hover) * (1 - Math.exp(-dt * 24)); U.uHover.value = hover;
   if (state === 'idle' && now - (S.clockAt || 0) > 5000) {
     S.clockAt = now; const ck = clockText();
@@ -628,6 +720,8 @@ function tickInner(now) {
     U.uFlash.value = Math.sin(Math.PI * smooth(0.4, 0.82, B)) * 0.1;
     S.shadow.material.opacity = 1 - smooth(0.3, 0.6, B);
     placeButton(1 - smooth(0.1, 0.32, B));
+    // the CRT treatment hands over from the 3D tube to the page's glass, and the opening becomes the page's outline
+    diveGlass(smooth(0.5, 0.95, B)); frameDraw(B);
     if (p >= 1) { renderer.render(S.scene, camera); startReveal(now); return; }
   }
   renderer.render(S.scene, camera);

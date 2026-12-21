@@ -22,6 +22,7 @@
   const root = document.documentElement;
   const NS = 'http://www.w3.org/2000/svg';
   let k = CFG.curve;
+  window.__crtWarpK = k;   // the computer entrance dives into a tube of exactly this curve
   // a value saved by the tuning slider applies only while tuning is on; otherwise every visitor gets CFG.curve
   if (TUNING) try { const v = parseFloat(localStorage.getItem(CFG.key)); if (isFinite(v)) k = Math.max(CFG.min, Math.min(CFG.max, v)); } catch (e) {}
 
@@ -139,7 +140,7 @@
     addEventListener('resize', () => { field(); apply(); });
     // off while the 3D computer is showing; on as the page tunes in
     new MutationObserver(apply).observe(root, { attributes: true, attributeFilter: ['class'] });
-    window.__crtWarpSet = v => { k = v; field(); apply(); };
+    window.__crtWarpSet = v => { k = v; window.__crtWarpK = v; field(); apply(); };
   }
   boot();
 })();

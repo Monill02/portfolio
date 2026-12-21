@@ -33,6 +33,10 @@
   style.textContent = `#crt-glass{position:fixed;inset:0;width:100vw;height:100vh;pointer-events:none;z-index:400;opacity:0;transition:opacity ${CFG.fadeMs}ms steps(7);}
 #crt-glass.on{opacity:1;}
 html.ce-on #crt-glass{opacity:0;transition:none;}
+/* diving into the computer: the glass comes on over the 3D screen (opacity set by computer-entrance.js), and stays
+   on top until the entrance has gone, so the same layer carries straight on over the page */
+html.ce-dive #crt-glass{z-index:2147483002;}
+html.ce-on.ce-dive #crt-glass{opacity:var(--ce-glass,0);transition:none;}
 @media print{#crt-glass{display:none;}}`;
   document.head.appendChild(style);
 
@@ -144,6 +148,9 @@ void main(){
     size(); addEventListener('resize', size);
     // when crt-warp.js bends the whole page, the glass is bent with it: drop its own curve so it isn't bent twice
     addEventListener('crt:warp', e => { const w = e.detail && e.detail.k > 0; gl.uniform1f(U.uBend, w ? 0 : CFG.bend); gl.uniform1f(U.uDBend, w ? 0 : CFG.depthBend); draw(performance.now()); });
+    // the dive into the computer: bend the glass like the page's warp will (same curve, applied the same way),
+    // so nothing shifts when the warp takes over
+    addEventListener('computer:dive', () => { const k = window.__crtWarpK; if (k > 0) { gl.uniform1f(U.uBend, k); gl.uniform1f(U.uDBend, k); draw(performance.now()); } });
     if (!rm) loop(performance.now());
     // with the computer entrance: tune in as the page is revealed; otherwise straight away
     if (window.__computerHold) addEventListener('computer:release', show, { once: false }); else requestAnimationFrame(show);
