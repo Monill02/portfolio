@@ -1,6 +1,13 @@
 # Portfolio — update for Claude Code
 
-## Latest: Curve that stays, one scrolling rule, one list of positions
+## Latest: Steady case-study window
+- CaseStudies.dc.html: the window (frame, dividers, squares, headings, outcome screen) is one piece that stays put from case to case. Content sits in stacked layers, one per case (`[data-cs-layer]`): the old fades out, the new fades in from top to bottom, the video crossfades, and only the big number scrambles. Timings are in the `<style>` at the top.
+- Same size for every case, set by the longest. Case 3 used to be taller and slid under the nav.
+- The opening animation still plays when the window forms out of the Work Map; a case switch during it finishes it first.
+- Videos: the current case plays, its neighbours are fetched ahead, the rest are paused.
+- tests/cases.spec.js checks every frame of a run through the cases for any change to the window.
+
+## Previous: Curve that stays, one scrolling rule, one list of positions
 - crt-warp.js: the curve's quality (full / lite) is chosen once, before the page shows, and never changes during a visit. It used to lower itself while scrolling and end up switched off around the case studies. Every desktop now has a curve; touch screens still use the glass layer's.
 - scroll-feel.js, rewritten around one rule: one swipe never passes a stop, and the next swipe always leaves it. Settings: `speed`, `smoothMs`, `settleMs`. Gone: hold, press, hard / soft stops, lead caps.
 - Positions: every stop is also where links land. Nav labels and case-study squares call `__scrollFeel.goTo(id)`; nothing else on the page scrolls it. Work used to land on an empty frame, Map about a screen past its stop. New stop: Testimonials.

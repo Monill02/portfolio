@@ -20,15 +20,26 @@
 @media (prefers-reduced-motion:reduce){[data-sq-base]{opacity:.5;transition:opacity 320ms ease;}
 [data-cs-nav] button[aria-current="true"] [data-sq-base]{opacity:.68;}
 [data-cs-nav] button{transition:none;}}
+/* The window is one fixed piece; what differs per case sits in stacked layers (one per case, all taking up room, so the
+   window is always sized for the longest). Going from case to case only fades layers: old out, then new in, top to bottom. */
+[data-cs-stack]{display:grid;min-width:0;}
+[data-cs-layer]{grid-area:1 / 1;min-width:0;opacity:0;visibility:hidden;transition:opacity 130ms ease-out,visibility 0s 130ms;}
+[data-cs-layer][data-on="true"]{opacity:1;visibility:inherit;transition:opacity 300ms ease-out 110ms,visibility 0s;}
+[data-cs-layer="2"][data-on="true"]{transition-delay:170ms,0s;}
+[data-cs-layer="3"][data-on="true"]{transition-delay:230ms,0s;}
+/* the new video fades in over the old one, which stays put underneath until it is covered */
+[data-cs-video]{opacity:0;visibility:hidden;z-index:0;transition:opacity 0s 460ms,visibility 0s 460ms;}
+[data-cs-video][data-on="true"]{opacity:1;visibility:inherit;z-index:1;transition:opacity 440ms ease-in-out,visibility 0s;}
+@media (prefers-reduced-motion:reduce){[data-cs-layer][data-on]{transition:opacity 120ms linear,visibility 0s;}}
 </style>
 </helmet>
 <div data-cs-track="1" ref="{{ trackRef }}" style="position:relative;height:{{ trackHeight }};">
   <div style="position:{{ stickyPos }};top:{{ stickyTop }};height:{{ stickyHeight }};display:flex;align-items:center;">
     <sc-if value="{{ desk }}" hint-placeholder-val="{{ true }}">
-    <div data-cs-card="1" key="{{ cardKey }}" style="position:relative;width:100%;display:flex;flex-direction:column;padding:0 1px 1px 0;color:#eeeeee;font-family:'Redaction 35','Redaction',Georgia,serif;">
+    <div data-cs-card="1" style="position:relative;width:100%;display:flex;flex-direction:column;padding:0 1px 1px 0;color:#eeeeee;font-family:'Redaction 35','Redaction',Georgia,serif;">
 
       <div data-screen-label="Case Bar" data-cs-box="1" style="position:relative;display:flex;flex-wrap:wrap;align-items:center;gap:10px 25px;min-height:59px;padding:8px 16px 8px 17px;border:1px solid #929292;margin:0 -1px -1px 0;">
-        <h2 data-anim="1" data-cs-title="1" data-ty="h2" style="margin:0;min-width:0;font-family:'Redaction 10','Redaction',Georgia,serif;font-weight:400;font-size:28px;line-height:32px;letter-spacing:0;color:#ffffff;text-wrap:balance;">{{ c.title }}</h2>
+        <div data-cs-stack="1" style="flex:1 1 0;"><sc-for list="{{ cases }}" as="c" hint-placeholder-count="3"><div data-cs-layer="1" data-on="{{ c.on }}" aria-hidden="{{ c.off }}" style="display:flex;flex-wrap:wrap;align-items:center;gap:10px 25px;"><h2 data-anim="1" data-cs-title="1" data-ty="h2" style="margin:0;min-width:0;font-family:'Redaction 10','Redaction',Georgia,serif;font-weight:400;font-size:28px;line-height:32px;letter-spacing:0;color:#ffffff;text-wrap:balance;">{{ c.title }}</h2>
         <div style="display:flex;gap:8px;">
           <sc-for list="{{ c.tags }}" as="t" hint-placeholder-count="3">
             <span data-anim="1" data-cs-tag="1" style="position:relative;display:flex;padding:2px;">
@@ -39,7 +50,7 @@
               </span>
             </span>
           </sc-for>
-        </div>
+        </div></div></sc-for></div>
         <div aria-label="Case studies" data-cs-nav="1" style="position:relative;margin-left:auto;display:flex;gap:4px;padding:2px;">
           <sc-for list="{{ squares }}" as="sq" hint-placeholder-count="4">
             <button type="button" aria-label="{{ sq.label }}" aria-current="{{ sq.on }}" onClick="{{ sq.go }}" style="position:relative;width:24px;height:24px;padding:0;border:0;background:transparent;cursor:pointer;overflow:hidden;">
@@ -63,7 +74,7 @@
               <svg width="20" height="18" viewBox="47 123 20 18" fill="none" style="flex:0 0 auto;"><path d="M48 126V136.8C48 137.92 48 138.48 48.218 138.908C48.4097 139.284 48.7155 139.59 49.0918 139.782C49.5192 140 50.079 140 51.1969 140H62.8031C63.921 140 64.48 140 64.9074 139.782C65.2837 139.59 65.5905 139.284 65.7822 138.908C66.0002 138.48 66.0002 137.92 66.0002 136.8L66.0002 129.2C66.0002 128.08 66.0002 127.52 65.7822 127.092C65.5905 126.715 65.2839 126.41 64.9076 126.218C64.4798 126 63.9201 126 62.8 126H57M48 126H57M48 126C48 124.895 48.8954 124 50 124H53.6745C54.1637 124 54.4089 124 54.639 124.055C54.8431 124.104 55.0379 124.185 55.2168 124.295C55.4186 124.419 55.5918 124.592 55.9375 124.938L57 126" stroke="#000000" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"></path></svg>
               <span>[Core] Goals</span>
             </div>
-            <div style="display:flex;flex-direction:column;gap:8px;padding-left:24px;margin-top:8px;">
+            <div data-cs-stack="1"><sc-for list="{{ cases }}" as="c" hint-placeholder-count="3"><div data-cs-layer="2" data-on="{{ c.on }}" aria-hidden="{{ c.off }}"><div style="display:flex;flex-direction:column;gap:8px;padding-left:24px;margin-top:8px;">
               <sc-for list="{{ c.goals }}" as="g" hint-placeholder-count="2">
                 <div style="display:flex;flex-direction:column;gap:8px;">
                   <div style="display:flex;"><div data-anim="1" data-ty="h3" style="display:inline-flex;align-items:flex-start;gap:10px;max-width:100%;min-height:34px;padding:4px 6px;border:1px solid #ffffff;font-size:20px;line-height:24px;">
@@ -86,7 +97,7 @@
                   </div>
                 </div>
               </sc-for>
-            </div>
+            </div></div></sc-for></div>
           </div>
 
           <div style="display:flex;flex-wrap:wrap;">
@@ -98,10 +109,10 @@
               </div></div>
               <div style="position:relative;margin-top:11px;">
               <div data-role="crt" data-hud-screen="1" style="position:relative;min-height:186px;overflow:hidden;background:rgba(217,217,217,0.3);">
-                <div data-crt-content="1" style="position:relative;z-index:1;min-height:186px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:16px;padding:24px 36px 26px;text-align:center;">
+                <div data-crt-content="1" style="position:relative;z-index:1;"><div data-cs-stack="1"><sc-for list="{{ cases }}" as="c" hint-placeholder-count="3"><div data-cs-layer="3" data-on="{{ c.on }}" aria-hidden="{{ c.off }}" style="min-height:186px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:16px;padding:24px 36px 26px;text-align:center;">
                   <div data-rv="1" data-scr="1" data-ty="display" data-tyg style="font-family:'Redaction 35','Redaction',Georgia,serif;font-size:80px;line-height:72px;letter-spacing:-0.01em;color:#ffffff;white-space:nowrap;text-shadow:0 0 1.5px rgba(255,255,255,0.65), 0 0 8px rgba(255,255,255,0.3);">{{ c.outcome.value }}</div>
                   <div data-rv="1" data-scr="1" data-ty="body-l" data-tyg style="font-family:'Redaction',Georgia,serif;font-size:18px;line-height:22px;color:#ffffff;text-wrap:balance;text-shadow:0 0 1.5px rgba(255,255,255,0.65), 0 0 8px rgba(255,255,255,0.3);">{{ c.outcome.caption }}</div>
-                </div>
+                </div></sc-for></div></div>
                 <div aria-hidden="true" style="position:absolute;inset:0;z-index:2;pointer-events:none;background-image:repeating-linear-gradient(180deg, rgba(0,0,0,0.26) 0px, rgba(0,0,0,0.26) 1px, rgba(0,0,0,0) 1px, rgba(0,0,0,0) 3px);"></div>
                 <canvas data-crt-noise="1" width="240" height="96" aria-hidden="true" style="position:absolute;inset:0;z-index:3;width:100%;height:100%;display:block;pointer-events:none;"></canvas>
                 <div aria-hidden="true" data-crt-anim="1" style="position:absolute;left:0;right:0;top:0;height:18%;z-index:4;pointer-events:none;background:linear-gradient(180deg, rgba(255,255,255,0) 0%, rgba(255,255,255,0.045) 70%, rgba(255,255,255,0.08) 78%, rgba(255,255,255,0) 100%);animation:crtRoll 8.6s linear infinite;animation-delay:-2.2s;"></div>
@@ -121,7 +132,7 @@
                 <span data-hud-arm="br-v" style="position:absolute;right:0;bottom:0;width:1px;height:20px;background:#ffffff;transform-origin:100% 100%;"></span>
               </div>
               </div>
-              <div data-ty="body" style="margin-top:22px;display:flex;flex-direction:column;gap:5px;font-size:16px;line-height:22px;color:#ffffff;">
+              <div data-cs-stack="1"><sc-for list="{{ cases }}" as="c" hint-placeholder-count="3"><div data-cs-layer="3" data-on="{{ c.on }}" aria-hidden="{{ c.off }}"><div data-ty="body" style="margin-top:22px;display:flex;flex-direction:column;gap:5px;font-size:16px;line-height:22px;color:#ffffff;">
                 <sc-for list="{{ c.outcome.stats }}" as="s" hint-placeholder-count="3">
                   <div data-anim="1" style="display:flex;align-items:baseline;gap:2px;">
                     <span data-rv="1" data-scr="1">{{ s.k }}</span>
@@ -135,7 +146,7 @@
                   <div data-anim="1" data-rv="1" data-scr="1" data-ty="caption" data-tyc="muted" style="font-size:12px;line-height:16px;color:#bdbdbd;">{{ c.outcome.rangeLabel }}</div>
                   <div data-anim="1" data-rv="1" data-scr="1" data-ty="body" style="font-size:16px;line-height:22px;text-wrap:pretty;">{{ c.outcome.range }}</div>
                 </div>
-              </sc-if>
+              </sc-if></div></sc-for></div>
               </div>
             </div>
 
@@ -144,7 +155,7 @@
                 <svg width="20" height="18" viewBox="47 123 20 18" fill="none" style="flex:0 0 auto;"><path d="M48 126V136.8C48 137.92 48 138.48 48.218 138.908C48.4097 139.284 48.7155 139.59 49.0918 139.782C49.5192 140 50.079 140 51.1969 140H62.8031C63.921 140 64.48 140 64.9074 139.782C65.2837 139.59 65.5905 139.284 65.7822 138.908C66.0002 138.48 66.0002 137.92 66.0002 136.8L66.0002 129.2C66.0002 128.08 66.0002 127.52 65.7822 127.092C65.5905 126.715 65.2839 126.41 64.9076 126.218C64.4798 126 63.9201 126 62.8 126H57M48 126H57M48 126C48 124.895 48.8954 124 50 124H53.6745C54.1637 124 54.4089 124 54.639 124.055C54.8431 124.104 55.0379 124.185 55.2168 124.295C55.4186 124.419 55.5918 124.592 55.9375 124.938L57 126" stroke="#000000" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"></path></svg>
                 <span>[Core] Team</span>
               </div>
-              <div style="display:flex;flex-direction:column;gap:8px;padding-left:24px;margin-top:8px;">
+              <div data-cs-stack="1"><sc-for list="{{ cases }}" as="c" hint-placeholder-count="3"><div data-cs-layer="3" data-on="{{ c.on }}" aria-hidden="{{ c.off }}"><div style="display:flex;flex-direction:column;gap:8px;padding-left:24px;margin-top:8px;">
                 <sc-for list="{{ c.team }}" as="g" hint-placeholder-count="2">
                   <div style="display:flex;flex-direction:column;gap:8px;">
                     <div style="display:flex;"><div data-anim="1" data-ty="h3" style="display:inline-flex;align-items:flex-start;gap:10px;max-width:100%;min-height:34px;padding:4px 6px;border:1px solid #ffffff;font-size:20px;line-height:24px;">
@@ -167,26 +178,24 @@
                     </div>
                   </div>
                 </sc-for>
-              </div>
+              </div></div></sc-for></div>
             </div>
           </div>
         </div>
 
         <div data-screen-label="Case Visual" data-cs-box="1" style="position:relative;flex:1 1 560px;min-width:0;min-height:360px;border:1px solid #929292;margin:0 -1px -1px 0;overflow:hidden;">
-          <sc-if value="{{ c.video }}" hint-placeholder-val="{{ true }}">
-            <video data-noise-exclude="1" data-lazy-video="1" src="{{ c.video }}" muted="{{ true }}" loop="{{ true }}" playsInline="{{ true }}" preload="none" aria-label="{{ c.videoLabel }}" style="position:absolute;inset:0;width:100%;height:100%;object-fit:contain;background:#000000;opacity:0;display:block;"></video>
-          </sc-if>
+          <div data-noise-exclude="1" style="position:absolute;inset:0;background:#000000;opacity:0;"><sc-for list="{{ cases }}" as="c" hint-placeholder-count="3"><video data-cs-video="{{ c.i }}" src="{{ c.video }}" muted="{{ true }}" loop="{{ true }}" playsInline="{{ true }}" preload="none" aria-label="{{ c.videoLabel }}" style="position:absolute;inset:0;width:100%;height:100%;object-fit:contain;background:#000000;display:block;"></video></sc-for></div>
         </div>
       </div>
       <div data-cs-frame="1" aria-hidden="true" style="position:absolute;inset:0;border:0.5px solid #ffffff;pointer-events:none;opacity:0;z-index:6;"></div>
     </div>
     </sc-if>
     <sc-if value="{{ mobile }}" hint-placeholder-val="{{ false }}">
-    <div data-cs-card="1" key="{{ cardKey }}" style="position:relative;width:100%;display:flex;flex-direction:column;padding:0 1px 1px 0;color:#eeeeee;font-family:'Redaction 35','Redaction',Georgia,serif;">
+    <div data-cs-card="1" style="position:relative;width:100%;display:flex;flex-direction:column;padding:0 1px 1px 0;color:#eeeeee;font-family:'Redaction 35','Redaction',Georgia,serif;">
       <div data-screen-label="Case Bar" data-cs-box="1" style="position:relative;flex:none;display:flex;flex-direction:column;gap:8px;padding:8px 10px 9px;border:1px solid #929292;margin:0 -1px -1px 0;">
-        <h2 data-anim="1" data-cs-title="1" data-ty="h2" data-tym="m" style="margin:0;min-width:0;font-family:'Redaction 10','Redaction',Georgia,serif;font-weight:400;width:100%;font-size:15px;line-height:19px;color:#ffffff;text-wrap:pretty;">{{ c.title }}</h2>
+        <div data-cs-stack="1" style="width:100%;"><sc-for list="{{ cases }}" as="c" hint-placeholder-count="3"><div data-cs-layer="1" data-on="{{ c.on }}" aria-hidden="{{ c.off }}"><h2 data-anim="1" data-cs-title="1" data-ty="h2" data-tym="m" style="margin:0;min-width:0;font-family:'Redaction 10','Redaction',Georgia,serif;font-weight:400;width:100%;font-size:15px;line-height:19px;color:#ffffff;text-wrap:pretty;">{{ c.title }}</h2></div></sc-for></div>
         <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;">
-          <div style="display:flex;gap:6px;">
+          <div data-cs-stack="1"><sc-for list="{{ cases }}" as="c" hint-placeholder-count="3"><div data-cs-layer="1" data-on="{{ c.on }}" aria-hidden="{{ c.off }}"><div style="display:flex;gap:6px;">
             <sc-for list="{{ c.tags }}" as="t" hint-placeholder-count="3">
               <span data-anim="1" data-cs-tag="1" style="position:relative;display:flex;padding:2px;">
                 <svg preserveAspectRatio="none" style="position:absolute;left:0.5px;top:0.5px;width:calc(100% - 1px);height:calc(100% - 1px);overflow:visible;"><rect x="0" y="0" width="100%" height="100%" fill="none" stroke="#df5227" stroke-width="1" pathLength="100" stroke-dasharray="20.4 1.8 16.5 3 31 2.3 18.1 2.4 4.5"></rect></svg>
@@ -196,7 +205,7 @@
                 </span>
               </span>
             </sc-for>
-          </div>
+          </div></div></sc-for></div>
           <div aria-label="Case studies" data-cs-nav="1" style="position:relative;flex:none;display:flex;gap:4px;padding:2px;">
             <sc-for list="{{ squares }}" as="sq" hint-placeholder-count="4">
               <button type="button" aria-label="{{ sq.label }}" aria-current="{{ sq.on }}" onClick="{{ sq.go }}" style="position:relative;width:14px;height:14px;padding:0;border:0;background:transparent;cursor:pointer;overflow:hidden;">
@@ -213,9 +222,7 @@
         </div>
       </div>
       <div data-screen-label="Case Visual" data-cs-box="1" data-cs-visual="1" style="position:relative;flex:none;aspect-ratio:1600 / 1404;min-height:150px;background:#000000;border:1px solid #929292;margin:0 -1px -1px 0;overflow:hidden;">
-        <sc-if value="{{ c.video }}" hint-placeholder-val="{{ true }}">
-          <video data-noise-exclude="1" src="{{ c.video }}" muted="{{ true }}" loop="{{ true }}" playsInline="{{ true }}" data-lazy-video="1" preload="none" onLoadedMetadata="{{ onMeta }}" aria-label="{{ c.videoLabel }}" style="position:absolute;inset:0;width:100%;height:100%;object-fit:contain;object-position:50% 50%;background:#000000;opacity:0;display:block;"></video>
-        </sc-if>
+        <div data-noise-exclude="1" style="position:absolute;inset:0;background:#000000;opacity:0;"><sc-for list="{{ cases }}" as="c" hint-placeholder-count="3"><video data-cs-video="{{ c.i }}" src="{{ c.video }}" muted="{{ true }}" loop="{{ true }}" playsInline="{{ true }}" preload="none" aria-label="{{ c.videoLabel }}" style="position:absolute;inset:0;width:100%;height:100%;object-fit:contain;background:#000000;display:block;"></video></sc-for></div>
       </div>
       <div data-screen-label="Case Detail" data-cs-box="1" style="position:relative;flex:none;display:grid;padding:10px 10px 12px;border:1px solid #929292;margin:0 -1px -1px 0;">
           <div data-cs-arrows="1" style="position:absolute;top:3px;right:3px;z-index:1;display:flex;">
@@ -224,7 +231,7 @@
           </div>
           <div data-cs-tree="1" data-cs-block="0" aria-hidden="{{ mb.h0 }}" style="grid-area:1 / 1;min-width:0;visibility:{{ mb.v0 }};">
             <div style="display:flex;"><div data-anim="1" data-ty="h3" data-tym="m" style="display:inline-flex;align-items:center;gap:7px;height:24px;padding:0 5px;background:#ffffff;color:#000000;font-size:13px;line-height:1;white-space:nowrap;"><svg width="15" height="13.5" viewBox="47 123 20 18" fill="none" style="flex:0 0 auto;"><path d="M48 126V136.8C48 137.92 48 138.48 48.218 138.908C48.4097 139.284 48.7155 139.59 49.0918 139.782C49.5192 140 50.079 140 51.1969 140H62.8031C63.921 140 64.48 140 64.9074 139.782C65.2837 139.59 65.5905 139.284 65.7822 138.908C66.0002 138.48 66.0002 137.92 66.0002 136.8L66.0002 129.2C66.0002 128.08 66.0002 127.52 65.7822 127.092C65.5905 126.715 65.2839 126.41 64.9076 126.218C64.4798 126 63.9201 126 62.8 126H57M48 126H57M48 126C48 124.895 48.8954 124 50 124H53.6745C54.1637 124 54.4089 124 54.639 124.055C54.8431 124.104 55.0379 124.185 55.2168 124.295C55.4186 124.419 55.5918 124.592 55.9375 124.938L57 126" stroke="#000000" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"></path></svg><span>[Core] Goals</span></div></div>
-            <div style="display:flex;flex-direction:column;gap:6px;padding-left:18px;margin-top:6px;">
+            <div data-cs-stack="1"><sc-for list="{{ cases }}" as="c" hint-placeholder-count="3"><div data-cs-layer="2" data-on="{{ c.on }}" aria-hidden="{{ c.off }}"><div style="display:flex;flex-direction:column;gap:6px;padding-left:18px;margin-top:6px;">
               <sc-for list="{{ c.goals }}" as="g" hint-placeholder-count="2">
                 <div style="display:flex;flex-direction:column;gap:6px;">
                   <div style="display:flex;"><div data-anim="1" data-ty="h3" data-tym="m" style="display:inline-flex;align-items:flex-start;gap:7px;max-width:100%;min-height:24px;padding:3px 5px;border:1px solid #ffffff;font-size:13px;line-height:17px;"><svg width="14" height="12.6" viewBox="47 123 20 18" fill="none" style="flex:0 0 auto;margin-top:1.5px;"><path d="M48 126V136.8C48 137.92 48 138.48 48.218 138.908C48.4097 139.284 48.7155 139.59 49.0918 139.782C49.5192 140 50.079 140 51.1969 140H62.8031C63.921 140 64.48 140 64.9074 139.782C65.2837 139.59 65.5905 139.284 65.7822 138.908C66.0002 138.48 66.0002 137.92 66.0002 136.8L66.0002 129.2C66.0002 128.08 66.0002 127.52 65.7822 127.092C65.5905 126.715 65.2839 126.41 64.9076 126.218C64.4798 126 63.9201 126 62.8 126H57M48 126H57M48 126C48 124.895 48.8954 124 50 124H53.6745C54.1637 124 54.4089 124 54.639 124.055C54.8431 124.104 55.0379 124.185 55.2168 124.295C55.4186 124.419 55.5918 124.592 55.9375 124.938L57 126" stroke="#eeeeee" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"></path></svg><span>{{ g.label }}</span></div></div>
@@ -241,17 +248,17 @@
                   </div>
                 </div>
               </sc-for>
-            </div>
+            </div></div></sc-for></div>
           </div>
           <div data-cs-outcomes="1" data-cs-block="1" aria-hidden="{{ mb.h1 }}" style="grid-area:1 / 1;min-width:0;visibility:{{ mb.v1 }};display:flex;flex-direction:column;">
             <div data-hud-set="A" style="display:flex;flex-direction:column;">
               <div style="display:flex;"><div data-anim="1" data-rv="1" data-ty="h3" data-tym="m" style="display:inline-flex;align-items:center;gap:7px;height:24px;padding:0 5px;background:#ffffff;color:#000000;font-size:13px;line-height:1;white-space:nowrap;"><svg width="15" height="13.5" viewBox="47 123 20 18" fill="none" style="flex:0 0 auto;"><path d="M48 126V136.8C48 137.92 48 138.48 48.218 138.908C48.4097 139.284 48.7155 139.59 49.0918 139.782C49.5192 140 50.079 140 51.1969 140H62.8031C63.921 140 64.48 140 64.9074 139.782C65.2837 139.59 65.5905 139.284 65.7822 138.908C66.0002 138.48 66.0002 137.92 66.0002 136.8L66.0002 129.2C66.0002 128.08 66.0002 127.52 65.7822 127.092C65.5905 126.715 65.2839 126.41 64.9076 126.218C64.4798 126 63.9201 126 62.8 126H57M48 126H57M48 126C48 124.895 48.8954 124 50 124H53.6745C54.1637 124 54.4089 124 54.639 124.055C54.8431 124.104 55.0379 124.185 55.2168 124.295C55.4186 124.419 55.5918 124.592 55.9375 124.938L57 126" stroke="#000000" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"></path></svg><span data-rv="1" data-scr="1">[Core] Outcomes</span></div></div>
               <div style="position:relative;margin-top:8px;">
                 <div data-role="crt" data-hud-screen="1" style="position:relative;min-height:112px;overflow:hidden;background:rgba(217,217,217,0.3);">
-                  <div data-crt-content="1" style="position:relative;z-index:1;min-height:112px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;padding:14px 18px;text-align:center;">
+                  <div data-crt-content="1" style="position:relative;z-index:1;"><div data-cs-stack="1"><sc-for list="{{ cases }}" as="c" hint-placeholder-count="3"><div data-cs-layer="3" data-on="{{ c.on }}" aria-hidden="{{ c.off }}" style="min-height:112px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;padding:14px 18px;text-align:center;">
                     <div data-rv="1" data-scr="1" data-ty="display" data-tym="m" data-tyg style="font-family:'Redaction 35','Redaction',Georgia,serif;font-size:46px;line-height:42px;letter-spacing:-0.01em;color:#ffffff;white-space:nowrap;text-shadow:0 0 1.5px rgba(255,255,255,0.65), 0 0 8px rgba(255,255,255,0.3);">{{ c.outcome.value }}</div>
                     <div data-rv="1" data-scr="1" data-ty="body-l" data-tym="m" data-tyg style="font-family:'Redaction',Georgia,serif;font-size:13px;line-height:17px;color:#ffffff;text-wrap:balance;text-shadow:0 0 1.5px rgba(255,255,255,0.65), 0 0 8px rgba(255,255,255,0.3);">{{ c.outcome.caption }}</div>
-                  </div>
+                  </div></sc-for></div></div>
                   <div aria-hidden="true" style="position:absolute;inset:0;z-index:2;pointer-events:none;background-image:repeating-linear-gradient(180deg, rgba(0,0,0,0.26) 0px, rgba(0,0,0,0.26) 1px, rgba(0,0,0,0) 1px, rgba(0,0,0,0) 3px);"></div>
                   <canvas data-crt-noise="1" width="160" height="60" aria-hidden="true" style="position:absolute;inset:0;z-index:3;width:100%;height:100%;display:block;pointer-events:none;"></canvas>
                   <div aria-hidden="true" data-crt-anim="1" style="position:absolute;left:0;right:0;top:0;height:18%;z-index:4;pointer-events:none;background:linear-gradient(180deg, rgba(255,255,255,0) 0%, rgba(255,255,255,0.045) 70%, rgba(255,255,255,0.08) 78%, rgba(255,255,255,0) 100%);animation:crtRoll 8.6s linear infinite;animation-delay:-2.2s;"></div>
@@ -264,7 +271,7 @@
                   <span data-hud-arm="tl-h" style="position:absolute;left:0;top:0;width:14px;height:1px;background:#ffffff;transform-origin:0 0;"></span><span data-hud-arm="tl-v" style="position:absolute;left:0;top:0;width:1px;height:14px;background:#ffffff;transform-origin:0 0;"></span><span data-hud-arm="tr-h" style="position:absolute;right:0;top:0;width:14px;height:1px;background:#ffffff;transform-origin:100% 0;"></span><span data-hud-arm="tr-v" style="position:absolute;right:0;top:0;width:1px;height:14px;background:#ffffff;transform-origin:100% 0;"></span><span data-hud-arm="bl-h" style="position:absolute;left:0;bottom:0;width:14px;height:1px;background:#ffffff;transform-origin:0 100%;"></span><span data-hud-arm="bl-v" style="position:absolute;left:0;bottom:0;width:1px;height:14px;background:#ffffff;transform-origin:0 100%;"></span><span data-hud-arm="br-h" style="position:absolute;right:0;bottom:0;width:14px;height:1px;background:#ffffff;transform-origin:100% 100%;"></span><span data-hud-arm="br-v" style="position:absolute;right:0;bottom:0;width:1px;height:14px;background:#ffffff;transform-origin:100% 100%;"></span>
                 </div>
               </div>
-              <div data-ty="body" data-tym="m" style="margin-top:10px;display:flex;flex-direction:column;gap:4px;font-size:13px;line-height:17px;color:#ffffff;">
+              <div data-cs-stack="1"><sc-for list="{{ cases }}" as="c" hint-placeholder-count="3"><div data-cs-layer="3" data-on="{{ c.on }}" aria-hidden="{{ c.off }}"><div data-ty="body" data-tym="m" style="margin-top:10px;display:flex;flex-direction:column;gap:4px;font-size:13px;line-height:17px;color:#ffffff;">
                 <sc-for list="{{ c.outcome.stats }}" as="s" hint-placeholder-count="3">
                   <div data-anim="1" style="display:flex;align-items:baseline;gap:2px;">
                     <span data-rv="1" data-scr="1">{{ s.k }}</span>
@@ -278,12 +285,12 @@
                   <div data-anim="1" data-rv="1" data-scr="1" data-ty="caption" data-tym="m" data-tyc="muted" style="font-size:11px;line-height:14px;color:#bdbdbd;">{{ c.outcome.rangeLabel }}</div>
                   <div data-anim="1" data-rv="1" data-scr="1" data-ty="body" data-tym="m" style="font-size:13px;line-height:17px;text-wrap:pretty;">{{ c.outcome.range }}</div>
                 </div>
-              </sc-if>
+              </sc-if></div></sc-for></div>
             </div>
           </div>
           <div data-cs-tree="1" data-cs-block="2" aria-hidden="{{ mb.h2 }}" style="grid-area:1 / 1;min-width:0;visibility:{{ mb.v2 }};">
             <div style="display:flex;"><div data-anim="1" data-ty="h3" data-tym="m" style="display:inline-flex;align-items:center;gap:7px;height:24px;padding:0 5px;background:#ffffff;color:#000000;font-size:13px;line-height:1;white-space:nowrap;"><svg width="15" height="13.5" viewBox="47 123 20 18" fill="none" style="flex:0 0 auto;"><path d="M48 126V136.8C48 137.92 48 138.48 48.218 138.908C48.4097 139.284 48.7155 139.59 49.0918 139.782C49.5192 140 50.079 140 51.1969 140H62.8031C63.921 140 64.48 140 64.9074 139.782C65.2837 139.59 65.5905 139.284 65.7822 138.908C66.0002 138.48 66.0002 137.92 66.0002 136.8L66.0002 129.2C66.0002 128.08 66.0002 127.52 65.7822 127.092C65.5905 126.715 65.2839 126.41 64.9076 126.218C64.4798 126 63.9201 126 62.8 126H57M48 126H57M48 126C48 124.895 48.8954 124 50 124H53.6745C54.1637 124 54.4089 124 54.639 124.055C54.8431 124.104 55.0379 124.185 55.2168 124.295C55.4186 124.419 55.5918 124.592 55.9375 124.938L57 126" stroke="#000000" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"></path></svg><span>[Core] Team</span></div></div>
-            <div style="display:flex;flex-direction:column;gap:6px;padding-left:18px;margin-top:6px;">
+            <div data-cs-stack="1"><sc-for list="{{ cases }}" as="c" hint-placeholder-count="3"><div data-cs-layer="3" data-on="{{ c.on }}" aria-hidden="{{ c.off }}"><div style="display:flex;flex-direction:column;gap:6px;padding-left:18px;margin-top:6px;">
               <sc-for list="{{ c.team }}" as="g" hint-placeholder-count="2">
                 <div style="display:flex;flex-direction:column;gap:6px;">
                   <div style="display:flex;"><div data-anim="1" data-ty="h3" data-tym="m" style="display:inline-flex;align-items:flex-start;gap:7px;max-width:100%;min-height:24px;padding:3px 5px;border:1px solid #ffffff;font-size:13px;line-height:17px;"><svg width="14" height="12.6" viewBox="47 123 20 18" fill="none" style="flex:0 0 auto;margin-top:1.5px;"><path d="M48 126V136.8C48 137.92 48 138.48 48.218 138.908C48.4097 139.284 48.7155 139.59 49.0918 139.782C49.5192 140 50.079 140 51.1969 140H62.8031C63.921 140 64.48 140 64.9074 139.782C65.2837 139.59 65.5905 139.284 65.7822 138.908C66.0002 138.48 66.0002 137.92 66.0002 136.8L66.0002 129.2C66.0002 128.08 66.0002 127.52 65.7822 127.092C65.5905 126.715 65.2839 126.41 64.9076 126.218C64.4798 126 63.9201 126 62.8 126H57M48 126H57M48 126C48 124.895 48.8954 124 50 124H53.6745C54.1637 124 54.4089 124 54.639 124.055C54.8431 124.104 55.0379 124.185 55.2168 124.295C55.4186 124.419 55.5918 124.592 55.9375 124.938L57 126" stroke="#eeeeee" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"></path></svg><span>{{ g.label }}</span></div></div>
@@ -300,7 +307,7 @@
                   </div>
                 </div>
               </sc-for>
-            </div>
+            </div></div></sc-for></div>
           </div>
       </div>
       <div data-cs-frame="1" aria-hidden="true" style="position:absolute;inset:0;border:0.5px solid #ffffff;pointer-events:none;opacity:0;z-index:6;"></div>
@@ -390,20 +397,9 @@ class Component extends DCLogic {
     this.setState({ mobile: this.mql.matches }, () => this.update(true));
     if (document.fonts && document.fonts.ready) document.fonts.ready.then(() => { this.z = 1; this.update(true); });
     this.revealed = null; this.watchReveal();
-    // Performance: the case videos (1.4–7.4MB each, in a desktop and a mobile copy) used to download at page load and decode forever.
-    // It now starts buffering and playing a screen before it can be seen (it stays at opacity 0
-    // until the card has formed, exactly as before) and pauses when it is well off screen.
-    this.vidIO = typeof IntersectionObserver !== 'undefined' ? new IntersectionObserver(es => es.forEach(e => {
-      const v = e.target;
-      v.__near = e.isIntersecting;
-      if (e.isIntersecting) { v.preload = 'auto'; const p = v.play(); if (p && p.catch) p.catch(() => {}); } else if (!v.paused) v.pause();
-    }), { rootMargin: '100% 0px' }) : null;
-    this.vidT = setInterval(() => document.querySelectorAll('[data-lazy-video]').forEach(v => {
-      if (v.__lv) return; v.__lv = true;
-      // a case switch swaps the src (which resets the element): keep playing if it is near the viewport
-      v.addEventListener('loadstart', () => { if (v.__near) { const p = v.play(); if (p && p.catch) p.catch(() => {}); } });
-      if (this.vidIO) this.vidIO.observe(v); else { v.preload = 'auto'; v.play().catch(() => {}); }
-    }), 500);
+    // Performance: videos load and play only around the screen: the current case's plays, its neighbours' are fetched ahead so a
+    // switch has something to show, everything else is paused. (Invisible until the card has formed: see showAsset.)
+    this.vidT = setInterval(() => { if (!document.hidden) this.syncVideos(); }, 500);
     // positions just after each case switches in, so it can play before the next one (see scroll-feel.js). Case 1's own is
     // 'hero-case' (index.html), where the card finishes opening. On phones they are landing points for the squares only.
     (window.__detents = window.__detents || {}).cases = () => {
@@ -439,20 +435,54 @@ class Component extends DCLogic {
   }
   unform(card) {
     clearTimeout(this.formT); clearTimeout(this.formT2);
-    if (this.eng) { this.eng.cancel('cs'); this.eng.cancel('cs-o'); }
+    if (this.eng) { this.eng.cancel('cs'); this.finishForm(card); }
     if (card.getAnimations) card.getAnimations({ subtree: true }).forEach(a => a.cancel());
     card.querySelectorAll('[data-cs-edge]').forEach(e => e.remove());
     card.querySelectorAll('[data-cs-box]').forEach(b => (b.style.borderColor = ''));
     card.querySelectorAll('[data-noise-exclude]').forEach(v => (v.style.opacity = '0'));
     card.style.visibility = 'hidden';
   }
-  // Case visual loads only once the card has fully drawn and its content starts animating.
+  // Case visual shows only once the card has fully drawn and its content starts animating.
   showAsset(root, delay) {
-    (root || document).querySelectorAll('[data-noise-exclude]').forEach(v => {
+    root.querySelectorAll('[data-noise-exclude]').forEach(v => {
       if (v.style.opacity === '1') return;
       v.style.opacity = '1';
       if (v.animate && !this.reduce) v.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 420, delay, easing: 'cubic-bezier(.2,.75,.2,1)', fill: 'backwards' });
     });
+  }
+  syncVideos() {
+    const tr = this.track(); if (!tr) return;
+    const idx = this.state.idx, vids = Array.from(tr.querySelectorAll('[data-cs-video]')), r = tr.getBoundingClientRect(), vh = window.innerHeight;
+    const near = r.top < vh * 2 && r.bottom > -vh, cur = vids[idx]; if (!cur) return;
+    vids.forEach((v, i) => { if (near && Math.abs(i - idx) <= 1 && v.preload !== 'auto') v.preload = 'auto'; });
+    if (near && cur.paused) { const p = cur.play(); if (p && p.catch) p.catch(() => {}); }
+    // hand over once the new video has a picture; until then (at most 1.5 s) the previous one stays
+    if (this.vidFor !== idx) { this.vidFor = idx; this.vidSince = performance.now(); if (cur.readyState < 2) cur.addEventListener('loadeddata', () => this.syncVideos(), { once: true }); }
+    const shown = vids.findIndex(v => v.getAttribute('data-on') === 'true');
+    if (shown !== idx && (shown < 0 || cur.readyState >= 2 || performance.now() - this.vidSince > 1500)) { vids.forEach((v, i) => v.setAttribute('data-on', i === idx ? 'true' : 'false')); this.vidAt = performance.now(); }
+    const settled = performance.now() - (this.vidAt || 0) > 480;
+    vids.forEach((v, i) => { if (!v.paused && (!near || (i !== idx && settled && v.getAttribute('data-on') !== 'true'))) v.pause(); });
+  }
+  // only what belongs to the case on show (the other cases' layers are in the page too)
+  live(root, sel) { return Array.from(root.querySelectorAll(sel)).filter(e => !e.closest('[data-on="false"]')); }
+  // The case changed while the window stays: the layers fade by themselves (CSS). Left to do: the big number ticks over, the
+  // video follows, and an opening animation still running is finished on the spot so nothing is left half drawn.
+  swapCase(card) {
+    const H = window.HUDMotion, eng = this.eng;
+    this.syncVideos();
+    if (this.revealed === false || !H || !eng) return;
+    if (this.forming) { this.finishForm(card); return; }
+    eng.cancel('cs-n');
+    const nums = card.querySelectorAll('[data-crt-content] [data-ty="display"]'); nums.forEach(n => { if (n.__scr) H.finishText(n); n.style.opacity = '1'; });
+    if (!this.reduce && nums[this.state.idx]) H.textScramble(eng, nums[this.state.idx], { delay: 200, tag: 'cs-n' });
+  }
+  finishForm(card) {
+    const H = window.HUDMotion, eng = this.eng;
+    this.forming = false;
+    ['cs-c', 'cs-n', 'cs-o'].forEach(t => eng.cancel(t));
+    card.querySelectorAll('[data-anim],[data-cs-stack]').forEach(e => { if (e.getAnimations) e.getAnimations().concat(...Array.from(e.parentElement.querySelectorAll(':scope > [data-line]')).map(l => l.getAnimations())).forEach(a => { if (!(window.CSSTransition && a instanceof CSSTransition)) a.cancel(); }); });
+    card.querySelectorAll('[data-cs-title],[data-cs-tag],[data-cs-nav],[data-cs-tree] [data-anim] > span,[data-rv],[data-hud-screen],[data-hud-arm]').forEach(e => { e.style.opacity = '1'; if (e.hasAttribute('data-hud-arm')) e.style.transform = 'none'; if (e.__scr && H) H.finishText(e); });
+    const fill = card.querySelector('[data-hud-fill]'); if (fill) fill.style.opacity = '0';
   }
   // Mobile: the hero's outline has already grown to the card, so it holds as the frame; the inner dividers draw,
   // and only then does content arrive — header, then video, then the current detail block.
@@ -507,14 +537,14 @@ class Component extends DCLogic {
     const T1 = 560;
     this.showAsset(card, Math.max(linesEnd + 200, T1 + 220));
     // 2) header: title ticks in, tags + case squares flicker on
-    const title = card.querySelector('[data-cs-title]');
-    if (title) { title.style.opacity = '0'; H.textScramble(eng, title, { delay: T1, tag: 'cs' }); }
-    const flick = Array.from(card.querySelectorAll('[data-cs-tag]')).concat(Array.from(card.querySelectorAll('[data-cs-nav]')));
-    flick.forEach((e, k) => { e.style.opacity = '0'; H.flickerOn(eng, [e], { delay: T1 + 140 + k * 70, tag: 'cs' }); });
+    const title = this.live(card, '[data-cs-title]')[0];
+    if (title) { title.style.opacity = '0'; H.textScramble(eng, title, { delay: T1, tag: 'cs-c' }); }
+    const flick = this.live(card, '[data-cs-tag]').concat(Array.from(card.querySelectorAll('[data-cs-nav]')));
+    flick.forEach((e, k) => { e.style.opacity = '0'; H.flickerOn(eng, [e], { delay: T1 + 140 + k * 70, tag: 'cs-c' }); });
     // 3) Goals + Team: old-OS boot cascade — top → bottom each folder row's branch line ticks in, the row wipes open
     //    in hard steps and its label types out
     const rows = [];
-    card.querySelectorAll('[data-cs-tree] [data-anim]').forEach(el => rows.push({ el, top: el.getBoundingClientRect().top, left: el.getBoundingClientRect().left }));
+    this.live(card, '[data-cs-tree] [data-anim]').forEach(el => rows.push({ el, top: el.getBoundingClientRect().top, left: el.getBoundingClientRect().left }));
     rows.sort((a, b) => a.top - b.top || a.left - b.left);
     const tops = []; rows.forEach(r => { let k = tops.findIndex(t => Math.abs(t - r.top) < 6); if (k < 0) { tops.push(r.top); k = tops.length - 1; } r.k = k; });
     rows.forEach(r => {
@@ -522,7 +552,7 @@ class Component extends DCLogic {
       wrap.querySelectorAll(':scope > [data-line]').forEach(l => l.animate([{ transform: l.style.height === '1px' ? 'scaleX(0)' : 'scaleY(0)' }, { transform: 'none' }], { duration: 120, delay: d - 90, easing: 'steps(3, end)', fill: 'backwards' }));
       r.el.animate([{ clipPath: 'inset(0 100% 0 0)' }, { clipPath: 'inset(0 0% 0 0)' }], { duration: 240, delay: d, easing: 'steps(6, end)', fill: 'backwards' });
       const label = r.el.querySelector(':scope > span');
-      if (label) { label.style.opacity = '0'; H.textScramble(eng, label, { delay: d + 60, tag: 'cs' }); }
+      if (label) { label.style.opacity = '0'; H.textScramble(eng, label, { delay: d + 60, tag: 'cs-c' }); }
     });
     // 4) Outcomes boots exactly like the section 1 cards
     if (outc) {
@@ -530,11 +560,13 @@ class Component extends DCLogic {
       if (bt) { bt.setAttribute('data-w', bt.offsetWidth); bt.setAttribute('data-h', bt.offsetHeight); }
       H.prime(outc, 'A'); H.bootUp(eng, outc, { delay: T1 + 260, set: 'A', tag: 'cs-o' });
     }
+    // until the last row has typed out, a switch of case finishes the opening first (swapCase)
+    this.forming = true; eng.add({ delay: T1 + 220 + tops.length * 120 + 1000, dur: 0, tag: 'cs-c', onEnd: () => { this.forming = false; } });
   }
 
   componentWillUnmount() {
     cancelAnimationFrame(this.rr); cancelAnimationFrame(this.raf); if (this.eng) this.eng.stop(); if (this.docRo) this.docRo.disconnect();
-    clearInterval(this.poll); if (window.__detents) delete window.__detents.cases; clearInterval(this.vidT); if (this.vidIO) this.vidIO.disconnect();
+    clearInterval(this.poll); if (window.__detents) delete window.__detents.cases; clearInterval(this.vidT);
     window.removeEventListener('scroll', this.onScroll);
     window.removeEventListener('resize', this.onResize);
     if (this.mql) this.mql.removeEventListener('change', this.onMql);
@@ -557,7 +589,7 @@ class Component extends DCLogic {
       return;
     }
     if (this.reduce || !b.animate) return;
-    const rows = Array.from(b.querySelectorAll('[data-anim]')).map(el => ({ el, top: el.getBoundingClientRect().top }));
+    const rows = this.live(b, '[data-anim]').map(el => ({ el, top: el.getBoundingClientRect().top }));
     const tops = []; rows.forEach(r => { let k = tops.findIndex(t => Math.abs(t - r.top) < 6); if (k < 0) { tops.push(r.top); k = tops.length - 1; } r.k = k; });
     rows.forEach(r => {
       const d = 40 + r.k * 80;
@@ -570,7 +602,7 @@ class Component extends DCLogic {
     if (this.state.mobile && this.shownSub !== undefined && this.shownSub !== this.state.sub && this.shownIdx === idx) { this.shownSub = this.state.sub; this.animateBlock(this.state.sub); }
     this.shownSub = this.state.sub;
     if (this.shownIdx === undefined) { this.shownIdx = idx; return; }
-    if (this.shownIdx !== idx) { this.shownIdx = idx; const tr = this.track(), card = this.card(tr); if (card) { card.style.visibility = this.revealed === false ? 'hidden' : ''; this.fit(card, window.innerHeight); if (this.revealed !== false) this.showAsset(card, 120); } if (this.state.mobile) { this.animateIn('[data-screen-label="Case Bar"] [data-anim]'); this.animateBlock(this.state.sub); } else this.animateIn(); this.paintFill(idx, this.local || 0); this.needFit = true; this.onScroll(); }
+    if (this.shownIdx !== idx) { this.shownIdx = idx; const card = this.card(this.track()); if (card) this.swapCase(card); this.paintFill(idx, this.local || 0); }
   }
 
   card(tr) { const c = this.cardEl; return c && c.isConnected ? c : (this.cardEl = tr && tr.querySelector('[data-cs-card]')); }
@@ -614,15 +646,11 @@ class Component extends DCLogic {
     }
     card.style.height = '';
     card.style.maxHeight = ''; card.style.overflowY = '';
-    let z = this.z || 1;
-    for (let k = 0; k < 5; k++) {
-      const h = card.getBoundingClientRect().height;
-      const nz = Math.max(0.45, Math.min(1, (z * target) / h));
-      if (Math.abs(nz - z) < 0.002 && h <= target + 1) break;
-      z = nz;
-      card.style.zoom = String(z);
-      card.style.width = (100 / z) + '%';
-    }
+    // the largest scale that fits. Text rewraps as the scale changes, so the height jumps; closing in from both sides always
+    // ends on a fit (stepping by proportion could stop well short of it, or over it)
+    const set = z => { card.style.zoom = String(z); card.style.width = (100 / z) + '%'; return card.getBoundingClientRect().height <= target; };
+    let z = 1;
+    if (!set(1)) { let lo = 0.45, hi = 1; for (let k = 0; k < 8; k++) { const m = (lo + hi) / 2; if (set(m)) lo = m; else hi = m; } z = lo; set(z); }
     this.z = z;
   }
 
@@ -633,20 +661,6 @@ class Component extends DCLogic {
       const i = +el.getAttribute('data-fill');
       const v = i < idx ? 1 : i === idx ? local : 0;
       el.style.transform = 'scaleX(' + v.toFixed(4) + ')';
-    });
-  }
-
-  animateIn(sel) {
-    const tr = this.track();
-    if (!tr || this.reduce || !tr.animate) return;
-    const ease = 'cubic-bezier(.2,.75,.2,1)';
-    tr.querySelectorAll(sel || '[data-anim]').forEach((el, k) => {
-      el.animate([{ opacity: 0, transform: 'translateY(8px)', filter: 'blur(2px)' }, { opacity: 1, transform: 'none', filter: 'none' }],
-        { duration: 520, delay: k * 22, easing: ease, fill: 'backwards' });
-    });
-    if (!sel) tr.querySelectorAll('[data-line]').forEach((el, k) => {
-      const v = el.style.height === '1px' ? 'scaleX(0)' : 'scaleY(0)';
-      el.animate([{ transform: v }, { transform: 'none' }], { duration: 480, delay: 80 + k * 18, easing: ease, fill: 'backwards' });
     });
   }
 
@@ -661,10 +675,8 @@ class Component extends DCLogic {
       bracketXm: idx * 18 + 'px',
       mbPrev: () => this.setState(st => ({ sub: (st.sub + 2) % 3 })),
       mbNext: () => this.setState(st => ({ sub: (st.sub + 1) % 3 })),
-      onMeta: e => { const v = e.currentTarget, box = v && v.parentElement; if (box && v.videoWidth && v.videoHeight) { box.style.aspectRatio = v.videoWidth + ' / ' + v.videoHeight; const card = box.closest('[data-cs-card]'); if (card) this.fit(card, this.vh()); } },
       trackRef: this.trackRef,
-      cardKey: 'case-' + idx,
-      c: SHAPED[idx],
+      cases: SHAPED.map((c, i) => ({ ...c, i, on: i === idx ? 'true' : 'false', off: i === idx ? 'false' : 'true' })),
       trackHeight: geo ? geo.trackH + 'px' : 'calc(100vh + ' + steps * perVh + 'vh)',
       stickyPos: 'sticky',
       stickyHeight: geo ? geo.stickH + 'px' : '100vh',

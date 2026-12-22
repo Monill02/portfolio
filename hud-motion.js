@@ -73,7 +73,8 @@
       black: card.querySelector('[data-crt-flicker]')
     };
   }
-  const items = setEl => Array.from(setEl.querySelectorAll('[data-rv]'));
+  // (content in a layer that is switched off, e.g. another case study's, is left alone)
+  const items = setEl => Array.from(setEl.querySelectorAll('[data-rv]')).filter(e => !e.closest('[data-on="false"]'));
   function showSet(s, on) { s.style.opacity = on ? '1' : '0'; s.setAttribute('aria-hidden', on ? 'false' : 'true'); s.inert = !on; }
 
   // Brackets: each arm is a 1px bar. Arms translate with the overlay corner and lengthen with scaleX/scaleY
