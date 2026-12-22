@@ -1,7 +1,7 @@
 # Portfolio — update for Claude Code
 
 ## Latest: Steady case-study window
-- CaseStudies.dc.html: the window (frame, dividers, squares, headings, outcome screen) is one piece that stays put from case to case. Content sits in stacked layers, one per case (`[data-cs-layer]`): the old fades out, the new fades in from top to bottom, the video crossfades, and only the big number scrambles. Timings are in the `<style>` at the top.
+- CaseStudies.dc.html: the window (frame, dividers, squares, headings, outcome screen) is one piece that stays put from case to case. Content sits in stacked layers, one per case (`[data-cs-layer]`): the old text glitches away to the left and the new text glitches in from the left, each line's box closing and opening with it, sweeping top to bottom. The video crossfades. Timings: `SWAP` in the script.
 - Same size for every case, set by the longest. Case 3 used to be taller and slid under the nav.
 - The opening animation still plays when the window forms out of the Work Map; a case switch during it finishes it first.
 - Videos: the current case plays, its neighbours are fetched ahead, the rest are paused.

@@ -21,16 +21,14 @@
 [data-cs-nav] button[aria-current="true"] [data-sq-base]{opacity:.68;}
 [data-cs-nav] button{transition:none;}}
 /* The window is one fixed piece; what differs per case sits in stacked layers (one per case, all taking up room, so the
-   window is always sized for the longest). Going from case to case only fades layers: old out, then new in, top to bottom. */
+   window is always sized for the longest). Going from case to case, the old text glitches away to the left and the new text
+   glitches in from the left (swapCase); a layer marked data-out is still on its way out. Nothing fades. */
 [data-cs-stack]{display:grid;min-width:0;}
-[data-cs-layer]{grid-area:1 / 1;min-width:0;opacity:0;visibility:hidden;transition:opacity 130ms ease-out,visibility 0s 130ms;}
-[data-cs-layer][data-on="true"]{opacity:1;visibility:inherit;transition:opacity 300ms ease-out 110ms,visibility 0s;}
-[data-cs-layer="2"][data-on="true"]{transition-delay:170ms,0s;}
-[data-cs-layer="3"][data-on="true"]{transition-delay:230ms,0s;}
+[data-cs-layer]{grid-area:1 / 1;min-width:0;visibility:hidden;}
+[data-cs-layer][data-on="true"],[data-cs-layer][data-out]{visibility:inherit;}
 /* the new video fades in over the old one, which stays put underneath until it is covered */
 [data-cs-video]{opacity:0;visibility:hidden;z-index:0;transition:opacity 0s 460ms,visibility 0s 460ms;}
 [data-cs-video][data-on="true"]{opacity:1;visibility:inherit;z-index:1;transition:opacity 440ms ease-in-out,visibility 0s;}
-@media (prefers-reduced-motion:reduce){[data-cs-layer][data-on]{transition:opacity 120ms linear,visibility 0s;}}
 </style>
 </helmet>
 <div data-cs-track="1" ref="{{ trackRef }}" style="position:relative;height:{{ trackHeight }};">
@@ -45,7 +43,7 @@
             <span data-anim="1" data-cs-tag="1" style="position:relative;display:flex;padding:2px;">
               <svg preserveAspectRatio="none" style="position:absolute;left:0.5px;top:0.5px;width:calc(100% - 1px);height:calc(100% - 1px);overflow:visible;"><rect x="0" y="0" width="100%" height="100%" fill="none" stroke="#df5227" stroke-width="1" pathLength="100" stroke-dasharray="20.4 1.8 16.5 3 31 2.3 18.1 2.4 4.5"></rect></svg>
               <span data-ty="label" style="position:relative;overflow:hidden;display:flex;align-items:center;height:37px;padding:0 10px;background:#df5227;color:#ffffff;font-family:'Redaction 70','Redaction',Georgia,serif;font-weight:700;font-size:14px;line-height:1;white-space:nowrap;">
-                <span style="position:relative;">{{ t }}</span>
+                <span data-cs-word="1" style="position:relative;">{{ t }}</span>
                 <span style="position:absolute;inset:0;background-image:url(assets/noise-dark.svg);background-size:200px 200px;opacity:0.35;pointer-events:none;"></span>
               </span>
             </span>
@@ -200,7 +198,7 @@
               <span data-anim="1" data-cs-tag="1" style="position:relative;display:flex;padding:2px;">
                 <svg preserveAspectRatio="none" style="position:absolute;left:0.5px;top:0.5px;width:calc(100% - 1px);height:calc(100% - 1px);overflow:visible;"><rect x="0" y="0" width="100%" height="100%" fill="none" stroke="#df5227" stroke-width="1" pathLength="100" stroke-dasharray="20.4 1.8 16.5 3 31 2.3 18.1 2.4 4.5"></rect></svg>
                 <span data-ty="label" data-tym="m" style="position:relative;overflow:hidden;display:flex;align-items:center;height:24px;padding:0 7px;background:#df5227;color:#ffffff;font-family:'Redaction 70','Redaction',Georgia,serif;font-weight:700;font-size:11px;line-height:1;white-space:nowrap;">
-                  <span style="position:relative;">{{ t }}</span>
+                  <span data-cs-word="1" style="position:relative;">{{ t }}</span>
                   <span style="position:absolute;inset:0;background-image:url(assets/noise-dark.svg);background-size:200px 200px;opacity:0.35;pointer-events:none;"></span>
                 </span>
               </span>
@@ -357,6 +355,7 @@ const GENIEAI = {
 // Case 4 duplicates case 1 until their content is ready.
 const CASES = [{ ...WEALTHDESK, video: 'assets/wealthdesk-case-study-card.mp4', videoLabel: 'WealthDesk product screens' }, { ...PILGRIM, video: 'assets/pilgrim-case-study-card.mp4', videoLabel: 'Pilgrim product screens' }, { ...GENIEAI, video: 'assets/genieai-case-study-card.mp4', videoLabel: 'GenieAI product screens' }];
 const SCROLL_PER_CASE = 75; // vh of scroll per case study
+const SWAP = { sweep: 240, out: 260, gap: 40, in: 360 }; // ms. One case to the next: delay from the top line to the bottom one; a line going out; pause; a line coming in
 const MAX_VH = 0.84;
 const MOBILE_STEP = 70; // mobile: vh of scroll per block (Goals → Outcomes → Team, then the next case) // card never taller than 84% of the viewport, and always clear of the nav bar
 
@@ -395,7 +394,7 @@ class Component extends DCLogic {
     // The track offset is cached; it moves only when the page height changes above it.
     if (typeof ResizeObserver !== 'undefined') { this.docRo = new ResizeObserver(() => { this.trTop = null; this.wrY = null; this.onScroll(); }); this.docRo.observe(document.body); }
     this.setState({ mobile: this.mql.matches }, () => this.update(true));
-    if (document.fonts && document.fonts.ready) document.fonts.ready.then(() => { this.z = 1; this.update(true); });
+    if (document.fonts && document.fonts.ready) document.fonts.ready.then(() => { this.fontsIn = true; this.update(true); });
     this.revealed = null; this.watchReveal();
     // Performance: videos load and play only around the screen: the current case's plays, its neighbours' are fetched ahead so a
     // switch has something to show, everything else is paused. (Invisible until the card has formed: see showAsset.)
@@ -465,21 +464,83 @@ class Component extends DCLogic {
   }
   // only what belongs to the case on show (the other cases' layers are in the page too)
   live(root, sel) { return Array.from(root.querySelectorAll(sel)).filter(e => !e.closest('[data-on="false"]')); }
-  // The case changed while the window stays: the layers fade by themselves (CSS). Left to do: the big number ticks over, the
-  // video follows, and an opening animation still running is finished on the spot so nothing is left half drawn.
+  // The case changed while the window stays. Every line of text (and the box round it) has one moving edge: going out it runs
+  // from the right end to the left, coming in from the left to the right. Letters near the edge are glitching, the box ends
+  // at the edge. Lines start by height, so the change sweeps down the window: old line out, then the new one in.
   swapCase(card) {
-    const H = window.HUDMotion, eng = this.eng;
+    const H = window.HUDMotion, idx = this.state.idx;
     this.syncVideos();
-    if (this.revealed === false || !H || !eng) return;
-    if (this.forming) { this.finishForm(card); return; }
-    eng.cancel('cs-n');
-    const nums = card.querySelectorAll('[data-crt-content] [data-ty="display"]'); nums.forEach(n => { if (n.__scr) H.finishText(n); n.style.opacity = '1'; });
-    if (!this.reduce && nums[this.state.idx]) H.textScramble(eng, nums[this.state.idx], { delay: 200, tag: 'cs-n' });
+    if (this.forming) this.finishForm(card);
+    if (this.revealed === false || !H || this.reduce) return;
+    const eng = this.eng || (this.eng = new H.Engine()); eng.start(); eng.cancel('cs-n');
+    const T = SWAP, box = card.getBoundingClientRect(), units = [];
+    card.querySelectorAll('[data-cs-stack]').forEach(st => Array.from(st.querySelectorAll('[data-cs-layer]')).forEach((L, i) => {
+      // on its way in, or on its way out: the case just left, or one still leaving from the switch before
+      const into = i === idx; if (!into && i !== this.lastIdx && !L.hasAttribute('data-out')) return;
+      if (into) L.removeAttribute('data-out'); else L.setAttribute('data-out', '1');
+      L.querySelectorAll('[data-anim],[data-rv]').forEach(el => { if (el.parentElement.closest('[data-anim]') && L.contains(el.parentElement.closest('[data-anim]'))) return; units.push(this.lineOf(el, L, into)); });
+    }));
+    // all reads first, then all writes
+    units.forEach(u => {
+      const b = u.el.getBoundingClientRect(), w = b.width || 1;
+      u.chars.forEach(c => { const q = c.span.getBoundingClientRect(); c.x = (q.left - b.left) / w; c.r = (q.right - b.left) / w; });
+      u.w = u.framed || !u.chars.length ? 1 : Math.min(1, Math.max(...u.chars.map(c => c.r)));   // unboxed text: up to its last letter
+      u.band = Math.min(0.6, Math.max(0.2, 90 / w));
+      u.at = (into => into ? T.out + T.gap : 0)(u.into) + T.sweep * Math.max(0, Math.min(1, (b.top - box.top) / box.height));
+      if (u.f === undefined || (!u.into && !u.live)) u.f = u.into ? 0 : 1;
+      u.from = u.f; u.live = true;
+    });
+    const end = T.sweep + T.out + T.gap + T.in;
+    units.forEach(u => this.edge(u, 0));
+    eng.add({ dur: end, tag: 'cs-n',
+      fn: t => units.forEach(u => {
+        const k = Math.max(0, Math.min(1, (t - u.at) / (u.into ? T.in : T.out)));
+        u.f = u.into ? u.from + (1 - u.from) * (1 - (1 - k) * (1 - k)) : u.from * (1 - k * k);
+        this.edge(u, t);
+      }),
+      onEnd: () => this.endSwap(card) });
   }
+  // a line: its element, its letters, the branch lines beside it, and (if it has an outline) a stand-in for the right side
+  lineOf(el, layer, into) {
+    const H = window.HUDMotion; let u = el.__line;
+    if (!u) {
+      const cs = getComputedStyle(el);
+      u = el.__line = { el, framed: cs.borderRightWidth !== '0px' || el.hasAttribute('data-cs-tag'), lines: Array.from(el.parentElement.querySelectorAll(':scope > [data-line]')) };
+      if (cs.borderRightWidth !== '0px') {
+        const e = u.side = document.createElement('span'); e.setAttribute('aria-hidden', 'true');
+        e.style.cssText = 'position:absolute;inset:-1px;border-right:1px solid ' + cs.borderRightColor + ';pointer-events:none;display:none;';
+        el.style.position = 'relative'; el.appendChild(e);
+      }
+    }
+    u.into = into; u.chars = this.texts(el).map(t => H.prepScramble(t)).filter(Boolean).flatMap(x => x.chars);
+    return u;
+  }
+  texts(root) { return (root.matches('[data-cs-title],[data-scr]') ? [root] : []).concat(Array.from(root.querySelectorAll('[data-cs-title],[data-scr],[data-cs-tree] [data-anim] > span:not([aria-hidden]),[data-cs-tag] [data-cs-word]'))); }
+  edge(u, t) {
+    const g = u.f * (1 + u.band), x = Math.min(1, g), rest = u.f >= 1, S = u.el.style, tick = (t / 40) | 0, G = window.HUDMotion.CONFIG.scramble.glyphs;
+    S.clipPath = rest ? '' : 'inset(-24px ' + ((1 - x * u.w) * 100).toFixed(2) + '% -24px ' + (x > 0 ? '-24px' : '0px') + ')';
+    S.visibility = u.f <= 0 ? 'hidden' : '';
+    if (u.side) { u.side.style.display = rest ? 'none' : ''; u.side.style.transform = 'translateX(' + ((x - 1) * 100).toFixed(2) + '%)'; }
+    u.lines.forEach(l => (l.style.visibility = u.f <= 0 ? 'hidden' : ''));
+    u.chars.forEach(c => {
+      const hot = !rest && !c.fixed && c.x / u.w > g - u.band;
+      if (!hot) { if (c.hot) { c.hot = 0; c.span.textContent = c.final; } }
+      else if (c.hot !== tick + 1) { c.hot = tick + 1; c.span.textContent = G[(Math.random() * G.length) | 0]; }
+    });
+  }
+  // every line back to rest, whatever it was doing
+  endSwap(card) {
+    if (this.eng) this.eng.cancel('cs-n');
+    card.querySelectorAll('[data-cs-layer] [data-anim],[data-cs-layer] [data-rv]').forEach(el => { const u = el.__line; if (u && u.live) { u.f = 1; this.edge(u, 0); u.live = false; u.f = undefined; } });
+    card.querySelectorAll('[data-out]').forEach(L => L.removeAttribute('data-out'));
+  }
+  // All cases' text is cut into letters up front (the glitch needs that), so no line can rewrap in the middle of a switch.
+  splitText(card) { const H = window.HUDMotion; if (H && !this.reduce && this.fontsIn) this.texts(card).forEach(t => H.prepScramble(t)); }
   finishForm(card) {
     const H = window.HUDMotion, eng = this.eng;
-    this.forming = false;
-    ['cs-c', 'cs-n', 'cs-o'].forEach(t => eng.cancel(t));
+    this.forming = false; this.endSwap(card);
+    if (!eng) return;
+    ['cs-c', 'cs-o'].forEach(t => eng.cancel(t));
     card.querySelectorAll('[data-anim],[data-cs-stack]').forEach(e => { if (e.getAnimations) e.getAnimations().concat(...Array.from(e.parentElement.querySelectorAll(':scope > [data-line]')).map(l => l.getAnimations())).forEach(a => { if (!(window.CSSTransition && a instanceof CSSTransition)) a.cancel(); }); });
     card.querySelectorAll('[data-cs-title],[data-cs-tag],[data-cs-nav],[data-cs-tree] [data-anim] > span,[data-rv],[data-hud-screen],[data-hud-arm]').forEach(e => { e.style.opacity = '1'; if (e.hasAttribute('data-hud-arm')) e.style.transform = 'none'; if (e.__scr && H) H.finishText(e); });
     const fill = card.querySelector('[data-hud-fill]'); if (fill) fill.style.opacity = '0';
@@ -599,10 +660,10 @@ class Component extends DCLogic {
   }
   componentDidUpdate() {
     const idx = this.state.idx;
-    if (this.state.mobile && this.shownSub !== undefined && this.shownSub !== this.state.sub && this.shownIdx === idx) { this.shownSub = this.state.sub; this.animateBlock(this.state.sub); }
+    if (this.state.mobile && this.shownSub !== undefined && this.shownSub !== this.state.sub && this.shownIdx === idx) { this.shownSub = this.state.sub; const c = this.card(this.track()); if (c) this.endSwap(c); this.animateBlock(this.state.sub); }
     this.shownSub = this.state.sub;
-    if (this.shownIdx === undefined) { this.shownIdx = idx; return; }
-    if (this.shownIdx !== idx) { this.shownIdx = idx; const card = this.card(this.track()); if (card) this.swapCase(card); this.paintFill(idx, this.local || 0); }
+    if (this.shownIdx === undefined) { this.shownIdx = this.lastIdx = idx; return; }
+    if (this.shownIdx !== idx) { this.shownIdx = idx; const card = this.card(this.track()); if (card) this.swapCase(card); this.lastIdx = idx; this.paintFill(idx, this.local || 0); }
   }
 
   card(tr) { const c = this.cardEl; return c && c.isConnected ? c : (this.cardEl = tr && tr.querySelector('[data-cs-card]')); }
@@ -634,6 +695,7 @@ class Component extends DCLogic {
 
   // Scales the whole card (type included) so it never exceeds MAX_VH of the viewport.
   fit(card, vh) {
+    this.splitText(card);
     const nav = document.querySelector('[data-role="nav"]'), nh = nav ? nav.offsetHeight + 12 : 0;
     const target = Math.min(vh * MAX_VH, vh - 2 * nh);
     if (this.state.mobile) {

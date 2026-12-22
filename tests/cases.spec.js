@@ -22,7 +22,7 @@ test('from case to case the window holds perfectly still while its content chang
     (function f() { window.__frames++; if (look() !== first) window.__changed++; const v = [...card.querySelectorAll('[data-cs-video]')]; if (!v.some(x => +getComputedStyle(x).opacity > 0.99)) window.__dark++; requestAnimationFrame(f); })();
   });
   for (const [id, n, title] of [['case-2', 1, 'Enabling customers'], ['case-3', 2, 'AI Operating system'], ['case-2', 1, 'Enabling customers'], ['hero-case', 0, 'Wealth Management']]) {
-    await goTo(page, id); await page.waitForTimeout(2600);
+    await goTo(page, id); await page.waitForFunction(() => !document.querySelector('[data-out]'), null, { timeout: 15_000 }); await page.waitForTimeout(1500);
     expect(await structure(page), `the window at ${id}`).toEqual(before);
     const s = await page.evaluate(() => {
       const card = document.querySelector('[data-cs-card]'), seen = sel => [...card.querySelectorAll(sel)].map((e, i) => [i, e]).filter(([, e]) => +getComputedStyle(e).opacity > 0.99 && getComputedStyle(e).visibility === 'visible').map(([i]) => i);
@@ -46,6 +46,35 @@ for (const [w, h] of [[1440, 900], [1280, 720], [1920, 1080]]) test(`the window 
     expect(r.top, id).toBeGreaterThan(45); expect(r.bottom, id).toBeLessThan(h);
     expect(r.bottom - r.top, 'and makes use of it').toBeGreaterThan(h * 0.72);
   }
+});
+
+test('old text leaves to the left, new text arrives from the left, boxes follow, nothing fades', async ({ page }) => {
+  await page.goto('/?fx=off'); await ready(page); await page.waitForTimeout(1500);
+  await goTo(page, 'hero-case');
+  await expect.poll(async () => (await structure(page)).filter(b => !/visible true$/.test(b)), { timeout: 40_000 }).toEqual([]); await page.waitForTimeout(3000);
+  const log = await page.evaluate(async () => {
+    const card = document.querySelector('[data-cs-card]'), stack = card.querySelectorAll('[data-cs-tree] [data-cs-stack]')[0], L = [...stack.querySelectorAll('[data-cs-layer]')];
+    const row = i => L[i].querySelectorAll('[data-anim]')[1], shown = i => { const e = row(i), c = getComputedStyle(e); if (c.visibility === 'hidden') return 0; const m = c.clipPath.match(/^inset\(\S+ ([\d.]+)%/); return m ? 100 - m[1] : 100; };
+    const out = []; let faded = 0; scrollTo(0, __scrollFeel.collect().find(s => s.id === 'case-2').y);
+    for (let i = 0; i < 400; i++) { await new Promise(r => requestAnimationFrame(r)); out.push([shown(0), shown(1)]); if (L.some(l => [l, ...l.querySelectorAll('[data-anim]')].some(e => getComputedStyle(e).opacity !== '1'))) faded++; if (out.length > 5 && shown(0) === 0 && shown(1) === 100 && !card.querySelector('[data-out]')) break; }
+    return { out, faded, text: row(1).innerText };
+  });
+  const a = log.out.map(x => x[0]), b = log.out.map(x => x[1]);
+  expect(a.every((v, i) => !i || v <= a[i - 1]), `old line only ever shrinks: ${a}`).toBe(true); expect(b.every((v, i) => !i || v >= b[i - 1]), `new line only ever grows: ${b}`).toBe(true);
+  expect(a.some(v => v > 0 && v < 100) || b.some(v => v > 0 && v < 100), 'seen partway').toBe(true);
+  expect(a[a.length - 1]).toBe(0); expect(b[b.length - 1]).toBe(100); expect(log.out.some(([x, y]) => x > 0 && y > 0), 'never both at once').toBe(false);
+  expect(log.faded).toBe(0); expect(log.text).toContain('Increase the NPS score');
+});
+
+test('racing back and forth ends clean on the last case', async ({ page }) => {
+  await page.goto('/?fx=off'); await ready(page); await page.waitForTimeout(1500);
+  await goTo(page, 'hero-case'); await page.waitForTimeout(5000);
+  await page.evaluate(async () => { const y = Object.fromEntries(__scrollFeel.collect().map(s => [s.id, s.y])); for (const id of ['case-2', 'case-3', 'case-2', 'hero-case', 'case-3']) { scrollTo(0, y[id]); await new Promise(r => setTimeout(r, 350)); } });
+  await page.waitForTimeout(6000);
+  const s = await page.evaluate(() => { const c = document.querySelector('[data-cs-card]'), all = [...c.querySelectorAll('[data-cs-layer] [data-anim],[data-cs-layer] [data-rv]')];
+    return { out: c.querySelectorAll('[data-out]').length, clipped: all.filter(e => e.style.clipPath || e.style.visibility).length, on: [...c.querySelectorAll('[data-cs-layer]')].filter(e => getComputedStyle(e).visibility === 'visible').map(e => [...e.parentElement.children].indexOf(e)),
+      wrong: all.flatMap(e => [e, ...e.querySelectorAll('*')]).filter(e => e.__scr && [...e.__scr.vis.textContent].join('') !== e.__scr.text).length }; });
+  expect(s).toEqual({ out: 0, clipped: 0, on: [2, 2, 2, 2, 2], wrong: 0 });
 });
 
 test('switching while the window is still opening leaves nothing half drawn', async ({ page }) => {
