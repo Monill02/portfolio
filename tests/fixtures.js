@@ -29,14 +29,20 @@ async function ready(page) {
   await page.waitForFunction(() => document.documentElement.scrollHeight > innerHeight * 4 && document.querySelector('#work') && document.querySelector('#contact'));
 }
 // Scroll like a visitor: wheel steps, so scroll-feel.js and every scroll-driven reveal behave as in real use.
+// The page eases towards its scroll target (smoothing), so the position lags what has been asked for; steering by the
+// position would overshoot and oscillate. Steer by the engine's target instead, and wait for the page to settle at the end.
 async function wheelTo(page, y, { step = 140, gap = 22, max = 600 } = {}) {
+  const where = () => page.evaluate(() => (window.__scrollFeel ? __scrollFeel.state().target : scrollY));
   await page.mouse.move(720, 450);
   for (let i = 0; i < max; i++) {
-    const cur = await page.evaluate(() => scrollY);
-    if (Math.abs(cur - y) < 8) return cur;
-    await page.mouse.wheel(0, Math.sign(y - cur) * Math.min(step, Math.abs(y - cur) * 2 + 20));
+    const cur = await where();
+    if (Math.abs(cur - y) < 8) break;
+    // push exactly what is still missing (the engine applies `speed` to the raw delta), at most `step` per event
+    const sp = await page.evaluate(() => (window.__scrollFeel ? __scrollFeel.cfg.speed : 1));
+    await page.mouse.wheel(0, Math.sign(y - cur) * Math.min(step, Math.max(1, Math.abs(y - cur) / sp)));
     await page.waitForTimeout(gap);
   }
+  await page.waitForFunction(() => !window.__scrollFeel || !__scrollFeel.state().moving, null, { timeout: 15_000 }).catch(() => {});
   return page.evaluate(() => scrollY);
 }
 module.exports = { test, expect, ready, wheelTo };

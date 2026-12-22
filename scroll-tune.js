@@ -113,7 +113,7 @@ body.st-hidden #st-panel,body.st-hidden #st-map{display:none;}`;
   function tidy(id) {
     const ov = SF.overrides.stops[id], s = SF.collect().find(x => x.id === id); if (!ov || !s) return;
     if (ov.on !== undefined && ov.on === !s.candidate) delete ov.on;
-    if (ov.strength === 'hard') delete ov.strength;   // 'hard' is the default unless a component declares otherwise
+    if (ov.strength === s.baseStrength) delete ov.strength;   // same as what the stop declares: nothing to override
     if (!Object.keys(ov).length) delete SF.overrides.stops[id];
   }
   panel.addEventListener('click', async e => {

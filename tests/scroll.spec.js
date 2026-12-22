@@ -23,7 +23,7 @@ test.describe('stop registry', () => {
     await boot(page);
     const list = await page.evaluate(() => __scrollFeel.collect());
     expect(list.map(s => s.id)).toEqual(BUILT_IN);
-    for (const s of list) { expect(s.label, s.id).toBeTruthy(); expect(Number.isFinite(s.y), s.id).toBe(true); expect(s.on, `${s.id} on by default`).toBe(true); expect(s.strength).toBe('hard'); }
+    for (const s of list) { expect(s.label, s.id).toBeTruthy(); expect(Number.isFinite(s.y), s.id).toBe(true); expect(s.on, `${s.id} on by default`).toBe(true); expect(s.strength, `${s.id} strength`).toBe('soft'); }
     const ys = list.map(s => Math.round(s.y));
     [981, 2502, 5463, 6156, 6831, 7425, 8376].forEach((want, i) => expect(Math.abs(ys[i] - want), `${list[i].id} at ${ys[i]}, expected ~${want}`).toBeLessThanOrEqual(4));
   });
@@ -34,6 +34,23 @@ test.describe('stop registry', () => {
     expect(await ids(page)).toEqual(expect.arrayContaining([...BUILT_IN, ...CANDIDATES]));
     const cands = await page.evaluate(() => __scrollFeel.collect().filter(s => s.candidate));
     expect(cands.every(s => s.on === false), 'candidates start switched off').toBe(true);
+  });
+});
+
+test.describe('shipped feel', () => {
+  test('the tuned config is what visitors get', async ({ page }) => {
+    await page.goto('/?fx=off&tune=0');
+    await boot(page);
+    const got = await page.evaluate(() => ({ cfg: { ...SCROLL_FEEL }, strengths: Object.fromEntries(__scrollFeel.collect().map(s => [s.id, s.strength])), on: __scrollFeel.collect().filter(s => s.on).length }));
+    expect(got.cfg).toEqual({ enabled: true, stops: true, speed: 0.7, maxLead: 0.32, keyLead: 0.9, smoothMs: 230, holdMs: 270, press: 0.15, softHold: 0.15, softPress: 0.2, line: 40, arrow: 90 });
+    expect(Object.values(got.strengths).every(x => x === 'soft'), 'every stop is soft').toBe(true);
+    expect(got.on, 'the seven built-in stops are on').toBe(7);
+  });
+  test('candidate stops are soft too (but still off) in tuning mode', async ({ page }) => {
+    await boot(page, '&tune=1');
+    const c = await page.evaluate(() => __scrollFeel.collect().filter(s => s.candidate).map(s => [s.id, s.strength, s.on]));
+    expect(c.length).toBe(4);
+    for (const [id, strength, on] of c) { expect(strength, id).toBe('soft'); expect(on, id).toBe(false); }
   });
 });
 
@@ -65,7 +82,7 @@ test.describe('workbench', () => {
     await page.reload(); await ready(page);                                       // still tuning (session flag)
     expect(await page.evaluate(() => SCROLL_FEEL.speed)).toBeCloseTo(0.9);
     await page.goto('/?fx=off&tune=0'); await ready(page);                         // left tuning mode
-    expect(await page.evaluate(() => SCROLL_FEEL.speed)).toBeCloseTo(0.6);
+    expect(await page.evaluate(() => SCROLL_FEEL.speed)).toBeCloseTo(await page.evaluate(() => __scrollFeel.DEFAULTS.speed));
     expect(await page.locator('#st-panel').count()).toBe(0);
   });
 
@@ -81,7 +98,7 @@ test.describe('workbench', () => {
     expect(s['hero-cards'].y - s['hero-cards'].baseY).toBe(100);
     await page.locator('#st-panel button[data-a="reset"]').click();
     const r = await page.evaluate(() => ({ o: __scrollFeel.overrides.stops, s: SCROLL_FEEL.speed }));
-    expect(r.o).toEqual({}); expect(r.s).toBeCloseTo(0.6);
+    expect(r.o).toEqual({}); expect(r.s).toBeCloseTo(await page.evaluate(() => __scrollFeel.DEFAULTS.speed));
   });
 
   test('the CRT warp can be switched from the panel (it bends the panel itself)', async ({ page }) => {
@@ -106,7 +123,7 @@ test.describe('workbench', () => {
   test('a share link applies its settings (and bad input is ignored)', async ({ page }) => {
     await boot(page, '&tune=1&scroll=' + encodeURIComponent(JSON.stringify({ cfg: { speed: 0.9, holdMs: 'x', bogus: 1 }, stops: { 'case-2': { strength: 'soft' } } })));
     expect(await page.evaluate(() => SCROLL_FEEL.speed)).toBeCloseTo(0.9);
-    expect(await page.evaluate(() => SCROLL_FEEL.holdMs), 'a mistyped value is ignored').toBe(520);
+    expect(await page.evaluate(() => SCROLL_FEEL.holdMs === __scrollFeel.DEFAULTS.holdMs), 'a mistyped value is ignored').toBe(true);
     expect(await page.evaluate(() => 'bogus' in SCROLL_FEEL)).toBe(false);
     expect(await page.evaluate(() => __scrollFeel.collect().find(s => s.id === 'case-2').strength)).toBe('soft');
   });
@@ -136,9 +153,35 @@ test.describe('stop behaviour', () => {
       return page.evaluate(async () => { let n = 0; while (__scrollFeel.state().hold && n < 40) { await __w(1); n++; } return n; });
     };
     const hard = await need('hard'), soft = await need('soft');
-    // wheel 100px x speed 0.6 = 60px per event; press 0.4 x 900px = 360px -> 6 events (hard); soft 0.5 -> 180px -> 3 events
-    expect(hard).toBe(6);
-    expect(soft).toBe(3);
+    // each wheel event moves 100 x speed px; leaving needs press x 900px (hard) or press x softPress x 900px (soft) of it
+    const c = await page.evaluate(() => ({ ...__scrollFeel.DEFAULTS, vh: innerHeight }));
+    const events = share => Math.ceil(c.press * share * c.vh / (100 * c.speed) - 1e-9);
+    expect(hard).toBe(events(1));
+    expect(soft).toBe(events(c.softPress));
+    expect(hard, 'a hard stop is stickier than a soft one').toBeGreaterThan(soft);
+  });
+
+  test('a stop is caught even when the page is a fraction of a pixel short of it (it used to slip by)', async ({ page }) => {
+    // put the first stop at a fractional position and the page ~0.9 px short of it (what a 70 px wheel step can land on)
+    const info = await page.evaluate(() => {
+      __scrollFeel.apply({ cfg: { holdMs: 600000 }, stops: { 'hero-cards': { offset: 20.3 } } });
+      const s = __scrollFeel.collect()[0]; scrollTo(0, Math.floor(s.y)); return { stop: s.y };
+    });
+    await page.waitForTimeout(200);
+    const gap = info.stop - await page.evaluate(() => scrollY);
+    expect(gap, `page is ${gap.toFixed(2)} px short of the stop`).toBeGreaterThan(0.51);
+    expect(gap).toBeLessThan(1);
+    await page.evaluate(() => __w(1));
+    expect((await page.evaluate(() => __scrollFeel.state())).hold, 'the stop caught the page').toBeTruthy();
+  });
+
+  test('a released stop is not caught again while the page is still sitting on it', async ({ page }) => {
+    await page.evaluate(() => { SCROLL_FEEL.holdMs = 600000; });
+    await page.evaluate(() => __w(40));                                            // arrive at the first stop
+    await page.evaluate(() => { SCROLL_FEEL.holdMs = 0; });
+    const holds = await page.evaluate(async () => { let n = 0; __scrollFeel.on(t => { if (t === 'hold') n++; }); await __w(3); return n; });
+    expect(holds, 'no second hold on the stop it just left').toBe(0);
+    expect(await page.evaluate(() => scrollY)).toBeGreaterThan((await page.evaluate(() => __scrollFeel.collect()[0].y)) + 50);
   });
 
   test('reversing direction escapes a stop at once', async ({ page }) => {

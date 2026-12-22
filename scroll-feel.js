@@ -14,14 +14,14 @@
   const DEFAULTS = {
     enabled: true,    // false: native scrolling (no damping, no stops): for comparing against
     stops: true,      // false: damping only, no sticky stops
-    speed: 0.6,       // share of the raw wheel delta applied
+    speed: 0.7,       // share of the raw wheel delta applied
     maxLead: 0.32,    // wheel target may run at most this share of the viewport ahead of the page
     keyLead: 0.9,     // same cap for keyboard steps
-    smoothMs: 130,    // easing time constant
-    holdMs: 520,      // minimum stay on a stop
-    press: 0.4,       // fresh input (share of viewport) needed after holdMs to leave a stop
-    softHold: 0.5,    // a "soft" stop: holdMs x this
-    softPress: 0.5,   //                press  x this
+    smoothMs: 230,    // easing time constant
+    holdMs: 270,      // minimum stay on a stop
+    press: 0.15,      // fresh input (share of viewport) needed after holdMs to leave a stop
+    softHold: 0.15,   // a "soft" stop: holdMs x this   (every stop is soft today: see the strength on each stop)
+    softPress: 0.2,   //                press  x this
     line: 40, arrow: 90,
   };
   const CFG = window.SCROLL_FEEL = Object.assign({}, DEFAULTS);
@@ -29,7 +29,7 @@
   const hooks = [];
   const emit = (type, data) => { for (const h of hooks) { try { h(type, data); } catch (e) {} } };
   const rm = matchMedia('(prefers-reduced-motion: reduce)').matches, html = document.documentElement;
-  let cur = scrollY, target = scrollY, raf = 0, last = 0, hold = null, tune = false;
+  let cur = scrollY, target = scrollY, raf = 0, last = 0, hold = null, left = null, tune = false;   // left: the stop just released / escaped, so it isn't caught again while still sitting on it
 
   /* ---- stops ---- */
   function collect() {
@@ -41,7 +41,7 @@
         if (!o || !Number.isFinite(o.y)) return;
         const id = o.id || g + '-' + (i + 1), ov = OV.stops[id] || {}, candidate = !!o.candidate;
         out.push({ id, group: g, label: o.label || id, baseY: o.y, y: o.y + (Number.isFinite(ov.offset) ? ov.offset : 0),
-          candidate, on: ov.on !== undefined ? !!ov.on : !candidate, strength: ov.strength || o.strength || 'hard' });
+          candidate, on: ov.on !== undefined ? !!ov.on : !candidate, baseStrength: o.strength || 'hard', strength: ov.strength || o.strength || 'hard' });
       });
     }
     return out.sort((a, b) => a.y - b.y);
@@ -62,11 +62,11 @@
   function push(dy, lead, now) {
     const vh = innerHeight, dir = Math.sign(dy);
     if (hold) {
-      if (dir !== hold.dir) { emit('cancel', { id: hold.id, y: hold.y }); hold = null; }
+      if (dir !== hold.dir) { emit('cancel', { id: hold.id, y: hold.y }); left = { id: hold.id, y: hold.y }; hold = null; }
       else {
         if (now >= hold.at + CFG.holdMs * hold.hm) hold.p += Math.abs(dy);
         if (hold.p < CFG.press * vh * hold.pm) return;
-        emit('release', { id: hold.id, y: hold.y }); hold = null;
+        emit('release', { id: hold.id, y: hold.y }); left = { id: hold.id, y: hold.y }; hold = null;
       }
     }
     const L = lead * vh;
@@ -74,7 +74,11 @@
     t = Math.max(0, Math.min(maxY(), t));
     let best = null;
     for (const d of active()) {
-      const crosses = dir > 0 ? d.y > cur + 1 && d.y <= t : d.y < cur - 1 && d.y >= t;
+      // A stop is skipped only if the page is already sitting on it: within half a pixel (scrollY is rounded), or within 2 px
+      // of the one just released. (A flat 1 px guard used to let a stop slip by whenever the page happened to be 1 px short
+      // of it as the next wheel event arrived.)
+      const tol = left && d.id === left.id && Math.abs(cur - left.y) < 2 ? 2 : 0.51;
+      const crosses = dir > 0 ? d.y > cur + tol && d.y <= t : d.y < cur - tol && d.y >= t;
       if (crosses && (best === null || Math.abs(d.y - cur) < Math.abs(best.y - cur))) best = d;
     }
     if (best !== null) { t = best.y; hold = { dir, at: now, hm: holdOf(best), pm: pressOf(best), p: 0, id: best.id, y: best.y }; emit('hold', { id: best.id, y: best.y }); }
@@ -108,7 +112,7 @@
   });
   // anchor jumps, scrollbar drags, touch: follow them
   addEventListener('scroll', () => {
-    if (Math.abs(scrollY - cur) > (raf ? 60 : 2)) { cancelAnimationFrame(raf); raf = 0; cur = target = scrollY; hold = null; }
+    if (Math.abs(scrollY - cur) > (raf ? 60 : 2)) { cancelAnimationFrame(raf); raf = 0; cur = target = scrollY; hold = null; left = null; }
   }, { passive: true });
 
   /* ---- workbench API ---- */
@@ -127,9 +131,9 @@
         if (Object.keys(o).length) OV.stops[id] = o;
       }
     }
-    if (hold) { hold = null; }
+    hold = null; left = null;
   }
-  function reset() { Object.assign(CFG, DEFAULTS); OV.stops = {}; hold = null; }
+  function reset() { Object.assign(CFG, DEFAULTS); OV.stops = {}; hold = null; left = null; }
   window.__scrollFeel = {
     DEFAULTS, cfg: CFG, overrides: OV, apply, reset, collect,
     on: fn => { hooks.push(fn); return () => { const i = hooks.indexOf(fn); if (i >= 0) hooks.splice(i, 1); }; },
