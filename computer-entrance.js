@@ -772,6 +772,7 @@ addEventListener('computer:back', back);
 /* ---------- boot ---------- */
 (async () => {
   let seen = false; try { seen = sessionStorage.getItem(KEY) === '1'; } catch (e) {}
+  if (/[?&]ty-preview\b/.test(location.search)) seen = true;   // the Type System page's live preview starts on the page
   // Performance: start the libraries, model and screen grid now instead of after the page has
   // booted, so they are ready inside the load window (loadTimeoutMs) on real connections.
   if (!seen) preload();

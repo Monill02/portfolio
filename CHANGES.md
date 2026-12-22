@@ -45,7 +45,17 @@ git push origin main
 
 Do NOT open index.html via file:// — fonts need a server. Preview with `npx serve .` → http://localhost:3000
 
-## Latest: Mobile pass + footer
+## Latest: Morph, type system, label + square fixes
+Applied as a patch on top of the optimized repo. Do NOT replace the repo contents with a design export for this one: it would undo the performance work.
+- Middle screen, section 1 → 2: the figure's pixels let go, swim and settle as the letters of the bio (glyph-figure.js, `MORPH` holds the settings). Replaces the typed strand (`drawThread`, `[data-thread]` canvas), which is gone.
+- Bio is sentence case and vertically centred. No cursor effect.
+- glyph-figure.js: retries failed downloads, frees its WebGL context on destroy, and still draws if the morph errors.
+- type-system.js (new): 12 text roles; elements carry `data-ty`, optional `data-tym` (m / c = phone sizes), `data-tyc`, `data-tyg`.
+- Stats: 25+ products, 15+ apps, 20+ websites, new row Design Systems 4+.
+- Work Map: labels sit in their own layer above the cards and slide to stay clear of the middle screen and page edge.
+- Case study squares: brighter, the current one glows.
+
+## Previous: Mobile pass + footer
 - Footer.dc.html (new): CRT pager + pixel night scenery. Fill LinkedIn / X / Resume URLs in its props.
 - Mobile hero: full-width 2-1-2 layout, cards fill their container; no more fixed 353px zoomed stage.
 - Work Map (mobile): all labels appear together once logos finish; smaller labels.

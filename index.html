@@ -50,6 +50,7 @@
 <!-- Scripts live here, not in the template <helmet>: the browser runs scripts in the template while
      parsing and the runtime then inserts copies into <head>, so every classic script ran twice. -->
 <script src="hud-motion.js"></script>
+<script src="type-system.js"></script>
 <script src="glyph-figure.js"></script>
 <script src="scroll-feel.js"></script>
 <style>
@@ -162,7 +163,7 @@ a:hover{color:#ffffff;}
             <svg width="24" height="20" viewBox="0 0 24 20" fill="#000000" shape-rendering="crispEdges" aria-hidden="true" data-nv="glyph"><rect x="2" y="0" width="7" height="1"/><rect x="1" y="1" width="9" height="1"/><rect x="1" y="2" width="18" height="1"/><rect x="1" y="3" width="19" height="1"/><rect x="1" y="4" width="19" height="1"/><rect x="1" y="5" width="19" height="1"/><rect x="1" y="6" width="19" height="1"/><rect x="1" y="7" width="4" height="1"/><rect x="1" y="8" width="3" height="1"/><rect x="6" y="8" width="17" height="1"/><rect x="1" y="9" width="3" height="1"/><rect x="6" y="9" width="17" height="1"/><rect x="1" y="10" width="2" height="1"/><rect x="5" y="10" width="17" height="1"/><rect x="1" y="11" width="2" height="1"/><rect x="5" y="11" width="17" height="1"/><rect x="1" y="12" width="1" height="1"/><rect x="4" y="12" width="17" height="1"/><rect x="1" y="13" width="1" height="1"/><rect x="4" y="13" width="17" height="1"/><rect x="3" y="14" width="17" height="1"/><rect x="3" y="15" width="17" height="1"/><rect x="2" y="16" width="17" height="1"/><rect x="2" y="17" width="17" height="1"/><rect x="2" y="18" width="17" height="1"/><rect x="3" y="19" width="15" height="1"/></svg>
           </a>
         </div>
-        <button type="button" data-nv="cmp" onClick="{{ backToComputer }}" style="pointer-events:auto;position:absolute;top:100%;right:0;margin-top:6px;padding:4px 0;background:none;border:0;cursor:pointer;font-family:'Redaction',Georgia,serif;font-size:12px;letter-spacing:0.08em;text-transform:uppercase;color:#9a9a9a;" style-hover="color:#ececec;">↺ Computer</button>
+        <button type="button" data-nv="cmp" onClick="{{ backToComputer }}" data-ty="overline" style="pointer-events:auto;position:absolute;top:100%;right:0;margin-top:6px;padding:4px 0;background:none;border:0;cursor:pointer;font-family:'Redaction',Georgia,serif;font-size:12px;letter-spacing:0.08em;text-transform:uppercase;color:#9a9a9a;" style-hover="color:#ececec;">↺ Computer</button>
         </sc-if>
         <sc-if value="{{ mobile }}" hint-placeholder-val="{{ false }}">
           <button type="button" aria-label="Open menu" aria-expanded="{{ menuOpenStr }}" onClick="{{ openMenu }}" style="pointer-events:auto;background:#1c1c1c;flex:0 0 40px;width:40px;height:40px;border:2px solid #d8d8d8;display:flex;align-items:center;justify-content:center;overflow:hidden;box-sizing:border-box;padding:0;cursor:pointer;flex-direction:column;gap:4px;">
@@ -191,23 +192,24 @@ a:hover{color:#ffffff;}
             <div data-hud-sets="1" data-crt-content="1" style="position:absolute;inset:0;z-index:2;">
               <div data-hud-set="A" style="position:absolute;inset:8px;">
                 <div style="height:186px;display:flex;flex-direction:column;color:#ffffff;">
-                  <div style="flex:1;display:flex;align-items:flex-end;justify-content:center;padding-bottom:12px;"><div data-rv="1" data-scr="1" style="font-family:{{ displayFont }};font-weight:700;font-size:84px;line-height:0.86;letter-spacing:-0.01em;white-space:nowrap;text-shadow:0 0 1.5px rgba(255,255,255,0.65), 0 0 8px rgba(255,255,255,0.3);">50+</div></div>
-                  <div style="flex:none;padding:0 16px 20px;"><p data-rv="1" data-scr="1" style="margin:0;text-align:center;font-size:17px;line-height:22px;text-wrap:balance;text-shadow:0 0 1.5px rgba(255,255,255,0.65), 0 0 8px rgba(255,255,255,0.3);">Products shipped across Fintech, PharmaTech, PropertyTech, eCommerce, PMS and Web3</p></div>
+                  <div style="flex:1;display:flex;align-items:flex-end;justify-content:center;padding-bottom:12px;"><div data-rv="1" data-scr="1" data-ty="display" data-tyg style="font-family:{{ displayFont }};font-weight:700;font-size:84px;line-height:0.86;letter-spacing:-0.01em;white-space:nowrap;text-shadow:0 0 1.5px rgba(255,255,255,0.65), 0 0 8px rgba(255,255,255,0.3);">25+</div></div>
+                  <div style="flex:none;padding:0 16px 20px;"><p data-rv="1" data-scr="1" data-ty="body-l" data-tyg style="margin:0;text-align:center;font-size:17px;line-height:22px;text-wrap:balance;text-shadow:0 0 1.5px rgba(255,255,255,0.65), 0 0 8px rgba(255,255,255,0.3);">Products shipped across Fintech, PharmaTech, PropertyTech, eCommerce, PMS and Web3</p></div>
                 </div>
                 <div style="position:absolute;left:0;right:0;top:186px;bottom:0;display:flex;flex-direction:column;justify-content:center;padding:6px 4px 2px;">
-                  <div style="display:flex;flex-direction:column;gap:9px;font-size:15.5px;line-height:22px;">
-                    <div style="display:flex;align-items:baseline;gap:2px;"><span data-rv="1" data-scr="1">iOS &amp; Android Apps</span><span data-rv="1" style="flex:1;border-bottom:1.5px dotted #cfcfcf;transform:translateY(-4px);"></span><span data-rv="1" data-scr="1">20+</span></div>
-                    <div style="display:flex;align-items:baseline;gap:2px;"><span data-rv="1" data-scr="1">Websites &amp; Web Apps</span><span data-rv="1" style="flex:1;border-bottom:1.5px dotted #cfcfcf;transform:translateY(-4px);"></span><span data-rv="1" data-scr="1">30+</span></div>
+                  <div data-ty="body" style="display:flex;flex-direction:column;gap:3px;font-size:15.5px;line-height:22px;">
+                    <div style="display:flex;align-items:baseline;gap:2px;"><span data-rv="1" data-scr="1">iOS &amp; Android Apps</span><span data-rv="1" style="flex:1;border-bottom:1.5px dotted #cfcfcf;transform:translateY(-4px);"></span><span data-rv="1" data-scr="1">15+</span></div>
+                    <div style="display:flex;align-items:baseline;gap:2px;"><span data-rv="1" data-scr="1">Websites &amp; Web Apps</span><span data-rv="1" style="flex:1;border-bottom:1.5px dotted #cfcfcf;transform:translateY(-4px);"></span><span data-rv="1" data-scr="1">20+</span></div>
+                    <div style="display:flex;align-items:baseline;gap:2px;"><span data-rv="1" data-scr="1">Design Systems</span><span data-rv="1" style="flex:1;border-bottom:1.5px dotted #cfcfcf;transform:translateY(-4px);"></span><span data-rv="1" data-scr="1">4+</span></div>
                   </div>
                 </div>
               </div>
               <div data-hud-set="B" aria-hidden="true" style="position:absolute;inset:8px;opacity:0;">
                 <div style="height:186px;display:flex;flex-direction:column;color:#ffffff;">
-                  <div style="flex:1;display:flex;align-items:flex-end;justify-content:center;padding-bottom:12px;"><div data-rv="1" data-scr="1" style="font-family:{{ displayFont }};font-weight:700;font-size:72px;line-height:0.86;letter-spacing:-0.01em;white-space:nowrap;text-shadow:0 0 1.5px rgba(255,255,255,0.65), 0 0 8px rgba(255,255,255,0.3);">Global Exp</div></div>
-                  <div style="flex:none;padding:0 16px 20px;"><p data-rv="1" data-scr="1" style="margin:0;text-align:center;font-size:17px;line-height:22px;text-wrap:balance;text-shadow:0 0 1.5px rgba(255,255,255,0.65), 0 0 8px rgba(255,255,255,0.3);">My design solutions are helping users from 5 different countries</p></div>
+                  <div style="flex:1;display:flex;align-items:flex-end;justify-content:center;padding-bottom:12px;"><div data-rv="1" data-scr="1" data-ty="display-s" data-tyg style="font-family:{{ displayFont }};font-weight:700;font-size:72px;line-height:0.86;letter-spacing:-0.01em;white-space:nowrap;text-shadow:0 0 1.5px rgba(255,255,255,0.65), 0 0 8px rgba(255,255,255,0.3);">Global Exp</div></div>
+                  <div style="flex:none;padding:0 16px 20px;"><p data-rv="1" data-scr="1" data-ty="body-l" data-tyg style="margin:0;text-align:center;font-size:17px;line-height:22px;text-wrap:balance;text-shadow:0 0 1.5px rgba(255,255,255,0.65), 0 0 8px rgba(255,255,255,0.3);">My design solutions are helping users from 5 different countries</p></div>
                 </div>
                 <div style="position:absolute;left:0;right:0;top:186px;bottom:0;display:flex;flex-direction:column;justify-content:center;padding:6px 4px 2px;">
-                  <div data-rv="1" data-scr="1" style="font-size:11.5px;line-height:16px;color:#d4d4d4;">Products built for</div>
+                  <div data-rv="1" data-scr="1" data-ty="caption" data-tyc="muted" style="font-size:11.5px;line-height:16px;color:#d4d4d4;">Products built for</div>
                   <div style="display:flex;gap:8px;margin-top:8px;">
                     <img data-rv="1" src="assets/flags/us.svg" alt="United States" style="display:block;width:32px;height:32px;">
                     <img data-rv="1" src="assets/flags/in.svg" alt="India" style="display:block;width:32px;height:32px;">
@@ -245,22 +247,22 @@ a:hover{color:#ffffff;}
             <div data-hud-sets="1" data-crt-content="1" style="position:absolute;inset:0;z-index:2;">
               <div data-hud-set="A" style="position:absolute;inset:8px;">
                 <div style="height:186px;display:flex;flex-direction:column;color:#ffffff;">
-                  <div style="flex:1;display:flex;align-items:flex-end;justify-content:center;padding-bottom:12px;"><div data-rv="1" data-scr="1" style="font-family:{{ displayFont }};font-weight:700;font-size:84px;line-height:0.86;letter-spacing:-0.01em;white-space:nowrap;text-shadow:0 0 1.5px rgba(255,255,255,0.65), 0 0 8px rgba(255,255,255,0.3);">6+ YoE</div></div>
-                  <div style="flex:none;padding:0 16px 20px;"><p data-rv="1" data-scr="1" style="margin:0;text-align:center;font-size:17px;line-height:22px;text-wrap:balance;text-shadow:0 0 1.5px rgba(255,255,255,0.65), 0 0 8px rgba(255,255,255,0.3);">Working directly with founders, c-suite execs, cross-functional teams and engineers</p></div>
+                  <div style="flex:1;display:flex;align-items:flex-end;justify-content:center;padding-bottom:12px;"><div data-rv="1" data-scr="1" data-ty="display" data-tyg style="font-family:{{ displayFont }};font-weight:700;font-size:84px;line-height:0.86;letter-spacing:-0.01em;white-space:nowrap;text-shadow:0 0 1.5px rgba(255,255,255,0.65), 0 0 8px rgba(255,255,255,0.3);">6+ YoE</div></div>
+                  <div style="flex:none;padding:0 16px 20px;"><p data-rv="1" data-scr="1" data-ty="body-l" data-tyg style="margin:0;text-align:center;font-size:17px;line-height:22px;text-wrap:balance;text-shadow:0 0 1.5px rgba(255,255,255,0.65), 0 0 8px rgba(255,255,255,0.3);">Working directly with founders, c-suite execs, cross-functional teams and engineers</p></div>
                 </div>
                 <div style="position:absolute;left:0;right:0;top:186px;bottom:0;display:flex;flex-direction:column;justify-content:center;padding:6px 4px 2px;">
-                  <div data-rv="1" data-scr="1" style="font-size:11.5px;line-height:16px;color:#d4d4d4;">My superpower:</div>
-                  <div data-rv="1" data-scr="1" style="font-size:15.5px;line-height:19px;margin-top:4px;text-wrap:pretty;">I’ve made it my business to understand different businesses. Design just happens to be one of my mediums to solve business problems</div>
+                  <div data-rv="1" data-scr="1" data-ty="caption" data-tyc="muted" style="font-size:11.5px;line-height:16px;color:#d4d4d4;">My superpower:</div>
+                  <div data-rv="1" data-scr="1" data-ty="body" style="font-size:15.5px;line-height:19px;margin-top:4px;text-wrap:pretty;">I’ve made it my business to understand different businesses. Design just happens to be one of my mediums to solve business problems</div>
                 </div>
               </div>
               <div data-hud-set="B" aria-hidden="true" style="position:absolute;inset:8px;opacity:0;">
                 <div style="height:186px;display:flex;flex-direction:column;color:#ffffff;">
-                  <div style="flex:1;display:flex;align-items:flex-end;justify-content:center;padding-bottom:12px;"><div data-rv="1" data-scr="1" style="font-family:{{ displayFont }};font-weight:700;font-size:72px;line-height:0.86;letter-spacing:-0.01em;white-space:nowrap;text-shadow:0 0 1.5px rgba(255,255,255,0.65), 0 0 8px rgba(255,255,255,0.3);">AI Native DS</div></div>
-                  <div style="flex:none;padding:0 16px 20px;"><p data-rv="1" data-scr="1" style="margin:0;text-align:center;font-size:17px;line-height:22px;text-wrap:balance;text-shadow:0 0 1.5px rgba(255,255,255,0.65), 0 0 8px rgba(255,255,255,0.3);">Built and scaled 4 design systems used by humans and agents alike</p></div>
+                  <div style="flex:1;display:flex;align-items:flex-end;justify-content:center;padding-bottom:12px;"><div data-rv="1" data-scr="1" data-ty="display-s" data-tyg style="font-family:{{ displayFont }};font-weight:700;font-size:72px;line-height:0.86;letter-spacing:-0.01em;white-space:nowrap;text-shadow:0 0 1.5px rgba(255,255,255,0.65), 0 0 8px rgba(255,255,255,0.3);">AI Native DS</div></div>
+                  <div style="flex:none;padding:0 16px 20px;"><p data-rv="1" data-scr="1" data-ty="body-l" data-tyg style="margin:0;text-align:center;font-size:17px;line-height:22px;text-wrap:balance;text-shadow:0 0 1.5px rgba(255,255,255,0.65), 0 0 8px rgba(255,255,255,0.3);">Built and scaled 4 design systems used by humans and agents alike</p></div>
                 </div>
                 <div style="position:absolute;left:0;right:0;top:186px;bottom:0;display:flex;flex-direction:column;justify-content:center;padding:6px 4px 2px;">
-                  <div data-rv="1" data-scr="1" style="font-size:11.5px;line-height:16px;color:#d4d4d4;">Currently building:</div>
-                  <div data-rv="1" data-scr="1" style="font-size:15.5px;line-height:19px;margin-top:4px;text-wrap:pretty;">A white-labeled, agent friendly design system that can empower legacy companies revamp their digital ecosystem with AI</div>
+                  <div data-rv="1" data-scr="1" data-ty="caption" data-tyc="muted" style="font-size:11.5px;line-height:16px;color:#d4d4d4;">Currently building:</div>
+                  <div data-rv="1" data-scr="1" data-ty="body" style="font-size:15.5px;line-height:19px;margin-top:4px;text-wrap:pretty;">A white-labeled, agent friendly design system that can empower legacy companies revamp their digital ecosystem with AI</div>
                 </div>
               </div>
             </div>
@@ -291,12 +293,11 @@ a:hover{color:#ffffff;}
           <section data-crt-center="1" data-hud-center="1" style="position:relative;width:100%;aspect-ratio:561 / 692;height:{{ centerH }};overflow:hidden;">
             <div data-hud-screen="1" aria-hidden="true" style="position:absolute;inset:0;z-index:1;background:linear-gradient(rgba(171,171,171,0.17), rgba(171,171,171,0.17)), #141414;"></div>
             <div data-crt-content="1" data-figure-mount="1" style="position:absolute;inset:0;z-index:2;"></div>
-            <div data-bio-src="1" style="position:absolute;inset:0;z-index:2;padding:70px 35px 0;opacity:0;pointer-events:none;color:#ffffff;font-family:{{ displayFont }};font-weight:700;font-size:24px;line-height:29px;">
-              <p data-bio-block="1" style="margin:0 0 29px;">HI, I’M MONIL!</p>
-              <p data-bio-block="1" style="margin:0;">I TRANSLATE AMBIGUITY FOR A LIVING. I LOVE DESIGNING FOR SYSTEMS TOO SMART TO BE SIMPLE AND I USE AI AS MY FORCE MULTIPLIER RATHER THAN A PROXY. I BRING THE DILIGENCE OF A CONSULTANT AND THE DEDICATION OF A CRAFTSMAN TO MY WORK. SOME OF MY WORK HAS HELPED CLOSE A $75M ACQUISITION AND FEW SERIES FUNDINGS. EVERY DECISION IS ANCHORED TO A BUSINESS OUTCOME, NOT JUST A VISUAL DIRECTION BECAUSE INFLUENTIAL &amp; TRUSTABLE PRODUCTS ARE BUILT BY INTENTIONAL DESIGN AND CARE, NOT BY SIMPLY SIMPLIFYING</p>
+            <div data-bio-src="1" data-ty="statement" style="position:absolute;inset:0;z-index:2;display:flex;flex-direction:column;justify-content:center;box-sizing:border-box;padding:0 35px;opacity:0;pointer-events:none;color:#ffffff;font-family:{{ displayFont }};font-weight:700;font-size:24px;line-height:29px;">
+              <p data-bio-block="1" style="margin:0 0 29px;">Hi, I’m Monil!</p>
+              <p data-bio-block="1" style="margin:0;">I translate ambiguity for a living. I love designing for systems too smart to be simple and I use AI as my force multiplier rather than a proxy. I bring the diligence of a consultant and the dedication of a craftsman to my work. Some of my work has helped close a $75M acquisition and few series fundings. Every decision is anchored to a business outcome, not just a visual direction because influential &amp; trustable products are built by intentional design and care, not by simply simplifying</p>
             </div>
-            <div data-bio-out="1" aria-hidden="true" style="position:absolute;inset:0;z-index:2;padding:70px 35px 0;pointer-events:none;color:#ffffff;font-family:{{ displayFont }};font-weight:700;font-size:24px;line-height:29px;text-shadow:0 0 1.5px rgba(255,255,255,0.65), 0 0 8px rgba(255,255,255,0.3);"></div>
-            <canvas data-thread="1" aria-hidden="true" style="position:absolute;left:0;top:0;width:100%;height:100%;z-index:2;pointer-events:none;"></canvas>
+            <div data-bio-out="1" aria-hidden="true" data-ty="statement" data-tyg style="position:absolute;inset:0;z-index:2;display:flex;flex-direction:column;justify-content:center;box-sizing:border-box;padding:0 35px;pointer-events:none;color:#ffffff;font-family:{{ displayFont }};font-weight:700;font-size:24px;line-height:29px;text-shadow:0 0 1.5px rgba(255,255,255,0.65), 0 0 8px rgba(255,255,255,0.3);"></div>
             <div data-role="crt" data-hud-screen="1" aria-hidden="true" style="position:absolute;inset:0;z-index:3;overflow:hidden;pointer-events:none;">
               <div style="position:absolute;inset:0;z-index:2;background-image:repeating-linear-gradient(180deg, rgba(0,0,0,0.26) 0px, rgba(0,0,0,0.26) 1px, rgba(0,0,0,0) 1px, rgba(0,0,0,0) 3px);"></div>
               <canvas data-crt-noise="1" width="240" height="96" style="position:absolute;inset:0;z-index:3;width:100%;height:100%;display:block;"></canvas>
@@ -328,21 +329,21 @@ a:hover{color:#ffffff;}
               <div data-hud-set="A" style="position:absolute;inset:8px;">
                 <div style="height:186px;display:flex;flex-direction:column;color:#ffffff;">
                   <div style="flex:1;min-height:0;display:flex;align-items:flex-start;justify-content:center;"><img data-rv="1" src="assets/skyline-alpha.png" alt="New York skyline" style="display:block;width:100%;height:112px;object-fit:cover;object-position:50% 100%;filter:drop-shadow(0 0 1.5px rgba(255,255,255,0.55)) drop-shadow(0 0 6px rgba(255,255,255,0.22));"></div>
-                  <div style="flex:none;padding:0 16px 34px;"><p data-rv="1" data-scr="1" style="margin:0;text-align:center;font-size:17px;line-height:22px;text-wrap:balance;text-shadow:0 0 1.5px rgba(255,255,255,0.65), 0 0 8px rgba(255,255,255,0.3);">Currently based out of New York and stuck on the J train</p></div>
+                  <div style="flex:none;padding:0 16px 34px;"><p data-rv="1" data-scr="1" data-ty="body-l" data-tyg style="margin:0;text-align:center;font-size:17px;line-height:22px;text-wrap:balance;text-shadow:0 0 1.5px rgba(255,255,255,0.65), 0 0 8px rgba(255,255,255,0.3);">Currently based out of New York and stuck on the J train</p></div>
                 </div>
                 <div style="position:absolute;left:0;right:0;top:186px;bottom:0;display:flex;flex-direction:column;justify-content:center;padding:6px 4px 2px;">
-                  <div data-rv="1" data-scr="1" style="font-size:11.5px;line-height:16px;color:#d4d4d4;">Alma Mater: New York Institute of Technology</div>
-                  <div data-rv="1" data-scr="1" style="font-size:15.5px;line-height:22px;margin-top:4px;">Masters in UX/UI Design &amp; Development</div>
+                  <div data-rv="1" data-scr="1" data-ty="caption" data-tyc="muted" style="font-size:11.5px;line-height:16px;color:#d4d4d4;">Alma Mater: New York Institute of Technology</div>
+                  <div data-rv="1" data-scr="1" data-ty="body" style="font-size:15.5px;line-height:22px;margin-top:4px;">Masters in UX/UI Design &amp; Development</div>
                 </div>
               </div>
               <div data-hud-set="B" aria-hidden="true" style="position:absolute;inset:8px;opacity:0;">
                 <div style="height:186px;display:flex;flex-direction:column;color:#ffffff;">
-                  <div style="flex:1;display:flex;align-items:flex-end;justify-content:center;padding-bottom:12px;"><div data-rv="1" data-scr="1" style="font-family:{{ displayFont }};font-weight:700;font-size:72px;line-height:0.86;letter-spacing:-0.01em;white-space:nowrap;text-shadow:0 0 1.5px rgba(255,255,255,0.65), 0 0 8px rgba(255,255,255,0.3);">Ex-Founder</div></div>
-                  <div style="flex:none;padding:0 16px 34px;"><p data-rv="1" data-scr="1" style="margin:0;text-align:center;font-size:17px;line-height:22px;text-wrap:balance;text-shadow:0 0 1.5px rgba(255,255,255,0.65), 0 0 8px rgba(255,255,255,0.3);">I consulted with early stage startup founders &amp; SMBs</p></div>
+                  <div style="flex:1;display:flex;align-items:flex-end;justify-content:center;padding-bottom:12px;"><div data-rv="1" data-scr="1" data-ty="display-s" data-tyg style="font-family:{{ displayFont }};font-weight:700;font-size:72px;line-height:0.86;letter-spacing:-0.01em;white-space:nowrap;text-shadow:0 0 1.5px rgba(255,255,255,0.65), 0 0 8px rgba(255,255,255,0.3);">Ex-Founder</div></div>
+                  <div style="flex:none;padding:0 16px 34px;"><p data-rv="1" data-scr="1" data-ty="body-l" data-tyg style="margin:0;text-align:center;font-size:17px;line-height:22px;text-wrap:balance;text-shadow:0 0 1.5px rgba(255,255,255,0.65), 0 0 8px rgba(255,255,255,0.3);">I consulted with early stage startup founders &amp; SMBs</p></div>
                 </div>
                 <div style="position:absolute;left:0;right:0;top:186px;bottom:0;display:flex;flex-direction:column;justify-content:center;padding:6px 4px 2px;">
-                  <div data-rv="1" data-scr="1" style="font-size:11.5px;line-height:16px;color:#d4d4d4;">My value</div>
-                  <div data-rv="1" data-scr="1" style="font-size:15.5px;line-height:19px;margin-top:4px;text-wrap:pretty;">I ran workshops to upskill design teams in SMBs and legacy companies to leverage AI native workflows</div>
+                  <div data-rv="1" data-scr="1" data-ty="caption" data-tyc="muted" style="font-size:11.5px;line-height:16px;color:#d4d4d4;">My value</div>
+                  <div data-rv="1" data-scr="1" data-ty="body" style="font-size:15.5px;line-height:19px;margin-top:4px;text-wrap:pretty;">I ran workshops to upskill design teams in SMBs and legacy companies to leverage AI native workflows</div>
                 </div>
               </div>
             </div>
@@ -374,10 +375,10 @@ a:hover{color:#ffffff;}
               <div data-hud-set="A" style="position:absolute;inset:8px;">
                 <div style="height:186px;display:flex;flex-direction:column;color:#ffffff;">
                   <div style="flex:1;min-height:0;display:flex;align-items:flex-end;justify-content:center;padding-bottom:14px;"><img data-rv="1" src="assets/human-agent.png" alt="Human and agent pixel icons" style="display:block;max-width:100%;height:73px;width:auto;image-rendering:pixelated;filter:drop-shadow(0 0 1.5px rgba(255,255,255,0.55)) drop-shadow(0 0 6px rgba(255,255,255,0.22));"></div>
-                  <div style="flex:none;padding:0 16px 34px;"><p data-rv="1" data-scr="1" style="margin:0;text-align:center;font-size:17px;line-height:22px;text-wrap:balance;text-shadow:0 0 1.5px rgba(255,255,255,0.65), 0 0 8px rgba(255,255,255,0.3);">Building solutions for humans &amp; agents with both in loop</p></div>
+                  <div style="flex:none;padding:0 16px 34px;"><p data-rv="1" data-scr="1" data-ty="body-l" data-tyg style="margin:0;text-align:center;font-size:17px;line-height:22px;text-wrap:balance;text-shadow:0 0 1.5px rgba(255,255,255,0.65), 0 0 8px rgba(255,255,255,0.3);">Building solutions for humans &amp; agents with both in loop</p></div>
                 </div>
                 <div style="position:absolute;left:0;right:0;top:186px;bottom:0;display:flex;flex-direction:column;justify-content:center;padding:6px 4px 2px;">
-                  <div data-rv="1" data-scr="1" style="font-size:11.5px;line-height:16px;color:#d4d4d4;">Current tech stack:</div>
+                  <div data-rv="1" data-scr="1" data-ty="caption" data-tyc="muted" style="font-size:11.5px;line-height:16px;color:#d4d4d4;">Current tech stack:</div>
                   <div style="display:flex;gap:8px;margin-top:8px;">
                     <img data-rv="1" src="assets/stack/chatgpt.png" alt="ChatGPT" style="display:block;width:32px;height:32px;">
                     <img data-rv="1" src="assets/stack/cursor.png" alt="Cursor" style="display:block;width:32px;height:32px;">
@@ -390,12 +391,12 @@ a:hover{color:#ffffff;}
               </div>
               <div data-hud-set="B" aria-hidden="true" style="position:absolute;inset:8px;opacity:0;">
                 <div style="height:186px;display:flex;flex-direction:column;color:#ffffff;">
-                  <div style="flex:1;display:flex;align-items:flex-end;justify-content:center;padding-bottom:12px;"><div data-rv="1" data-scr="1" style="font-family:{{ displayFont }};font-weight:700;font-size:84px;line-height:0.86;letter-spacing:-0.01em;white-space:nowrap;text-shadow:0 0 1.5px rgba(255,255,255,0.65), 0 0 8px rgba(255,255,255,0.3);">25+</div></div>
-                  <div style="flex:none;padding:0 16px 20px;"><p data-rv="1" data-scr="1" style="margin:0;text-align:center;font-size:17px;line-height:22px;text-wrap:balance;text-shadow:0 0 1.5px rgba(255,255,255,0.65), 0 0 8px rgba(255,255,255,0.3);">Workshops, guest lectures, and upskilling sessions conducted for companies and universities</p></div>
+                  <div style="flex:1;display:flex;align-items:flex-end;justify-content:center;padding-bottom:12px;"><div data-rv="1" data-scr="1" data-ty="display" data-tyg style="font-family:{{ displayFont }};font-weight:700;font-size:84px;line-height:0.86;letter-spacing:-0.01em;white-space:nowrap;text-shadow:0 0 1.5px rgba(255,255,255,0.65), 0 0 8px rgba(255,255,255,0.3);">25+</div></div>
+                  <div style="flex:none;padding:0 16px 20px;"><p data-rv="1" data-scr="1" data-ty="body-l" data-tyg style="margin:0;text-align:center;font-size:17px;line-height:22px;text-wrap:balance;text-shadow:0 0 1.5px rgba(255,255,255,0.65), 0 0 8px rgba(255,255,255,0.3);">Workshops, guest lectures, and upskilling sessions conducted for companies and universities</p></div>
                 </div>
                 <div style="position:absolute;left:0;right:0;top:186px;bottom:0;display:flex;flex-direction:column;justify-content:center;padding:6px 4px 2px;">
-                  <div data-rv="1" data-scr="1" style="font-size:11.5px;line-height:16px;color:#d4d4d4;">I love teaching</div>
-                  <div data-rv="1" data-scr="1" style="font-size:15.5px;line-height:19px;margin-top:4px;text-wrap:pretty;">I have helped companies set up their design teams &amp; processes and mentor early stage designers.</div>
+                  <div data-rv="1" data-scr="1" data-ty="caption" data-tyc="muted" style="font-size:11.5px;line-height:16px;color:#d4d4d4;">I love teaching</div>
+                  <div data-rv="1" data-scr="1" data-ty="body" style="font-size:15.5px;line-height:19px;margin-top:4px;text-wrap:pretty;">I have helped companies set up their design teams &amp; processes and mentor early stage designers.</div>
                 </div>
               </div>
             </div>
@@ -433,12 +434,12 @@ a:hover{color:#ffffff;}
             <div data-hud-screen="1" aria-hidden="true" style="position:absolute;left:5px;right:5px;top:5px;height:100px;background:rgba(217,217,217,0.3);z-index:1;"></div>
             <div data-hud-sets="1" data-crt-content="1" style="position:absolute;inset:0;z-index:2;">
               <div data-hud-set="A" style="position:absolute;inset:5px;">
-                <div style="height:100px;display:flex;flex-direction:column;color:#ffffff;"><div style="flex:1;display:flex;align-items:flex-end;justify-content:center;padding-bottom:6px;"><div data-rv="1" data-scr="1" style="font-family:{{ displayFont }};font-weight:700;font-size:32px;line-height:0.86;letter-spacing:-0.01em;white-space:nowrap;text-shadow:0 0 1.5px rgba(255,255,255,0.65), 0 0 8px rgba(255,255,255,0.3);">50+</div></div><div style="flex:none;padding:0 6px 8px;"><p data-rv="1" data-scr="1" style="margin:0;text-align:center;font-size:10.5px;line-height:13px;text-wrap:balance;text-shadow:0 0 1.5px rgba(255,255,255,0.65), 0 0 8px rgba(255,255,255,0.3);">Products shipped across Fintech, PharmaTech, PropertyTech, eCommerce, PMS and Web3</p></div></div>
-                <div style="position:absolute;left:0;right:0;top:100px;bottom:0;display:flex;flex-direction:column;justify-content:center;padding:3px 2px 0;"><div style="display:flex;flex-direction:column;gap:7px;font-size:10.5px;line-height:13px;"><div style="display:flex;align-items:baseline;gap:2px;"><span data-rv="1" data-scr="1">iOS &amp; Android Apps</span><span data-rv="1" style="flex:1;border-bottom:1px dotted #cfcfcf;transform:translateY(-3px);"></span><span data-rv="1" data-scr="1">20+</span></div><div style="display:flex;align-items:baseline;gap:2px;"><span data-rv="1" data-scr="1">Websites &amp; Web Apps</span><span data-rv="1" style="flex:1;border-bottom:1px dotted #cfcfcf;transform:translateY(-3px);"></span><span data-rv="1" data-scr="1">30+</span></div></div></div>
+                <div style="height:100px;display:flex;flex-direction:column;color:#ffffff;"><div style="flex:1;display:flex;align-items:flex-end;justify-content:center;padding-bottom:6px;"><div data-rv="1" data-scr="1" data-ty="display" data-tym="c" data-tyg style="font-family:{{ displayFont }};font-weight:700;font-size:32px;line-height:0.86;letter-spacing:-0.01em;white-space:nowrap;text-shadow:0 0 1.5px rgba(255,255,255,0.65), 0 0 8px rgba(255,255,255,0.3);">25+</div></div><div style="flex:none;padding:0 6px 8px;"><p data-rv="1" data-scr="1" data-ty="body-l" data-tym="c" data-tyg style="margin:0;text-align:center;font-size:10.5px;line-height:13px;text-wrap:balance;text-shadow:0 0 1.5px rgba(255,255,255,0.65), 0 0 8px rgba(255,255,255,0.3);">Products shipped across Fintech, PharmaTech, PropertyTech, eCommerce, PMS and Web3</p></div></div>
+                <div style="position:absolute;left:0;right:0;top:100px;bottom:0;display:flex;flex-direction:column;justify-content:center;padding:3px 2px 0;"><div data-ty="body" data-tym="c" style="display:flex;flex-direction:column;gap:7px;font-size:10.5px;line-height:13px;"><div style="display:flex;align-items:baseline;gap:2px;"><span data-rv="1" data-scr="1">iOS &amp; Android Apps</span><span data-rv="1" style="flex:1;border-bottom:1px dotted #cfcfcf;transform:translateY(-3px);"></span><span data-rv="1" data-scr="1">15+</span></div><div style="display:flex;align-items:baseline;gap:2px;"><span data-rv="1" data-scr="1">Websites &amp; Web Apps</span><span data-rv="1" style="flex:1;border-bottom:1px dotted #cfcfcf;transform:translateY(-3px);"></span><span data-rv="1" data-scr="1">20+</span></div><div style="display:flex;align-items:baseline;gap:2px;"><span data-rv="1" data-scr="1">Design Systems</span><span data-rv="1" style="flex:1;border-bottom:1px dotted #cfcfcf;transform:translateY(-3px);"></span><span data-rv="1" data-scr="1">4+</span></div></div></div>
               </div>
               <div data-hud-set="B" aria-hidden="true" style="position:absolute;inset:5px;opacity:0;">
-                <div style="height:100px;display:flex;flex-direction:column;color:#ffffff;"><div style="flex:1;display:flex;align-items:flex-end;justify-content:center;padding-bottom:6px;"><div data-rv="1" data-scr="1" style="font-family:{{ displayFont }};font-weight:700;font-size:24px;line-height:0.86;letter-spacing:-0.01em;white-space:nowrap;text-shadow:0 0 1.5px rgba(255,255,255,0.65), 0 0 8px rgba(255,255,255,0.3);">Global Exp</div></div><div style="flex:none;padding:0 6px 8px;"><p data-rv="1" data-scr="1" style="margin:0;text-align:center;font-size:10.5px;line-height:13px;text-wrap:balance;text-shadow:0 0 1.5px rgba(255,255,255,0.65), 0 0 8px rgba(255,255,255,0.3);">My design solutions are helping users from 5 different countries</p></div></div>
-                <div style="position:absolute;left:0;right:0;top:100px;bottom:0;display:flex;flex-direction:column;justify-content:center;padding:3px 2px 0;"><div data-rv="1" data-scr="1" style="font-size:9.5px;line-height:12px;color:#d4d4d4;">Products built for</div><div style="display:flex;gap:5px;margin-top:5px;min-width:0;"><img data-rv="1" src="assets/flags/us.svg" alt="United States" style="display:block;flex:0 1 22px;min-width:0;width:22px;height:auto;aspect-ratio:1 / 1;"><img data-rv="1" src="assets/flags/in.svg" alt="India" style="display:block;flex:0 1 22px;min-width:0;width:22px;height:auto;aspect-ratio:1 / 1;"><img data-rv="1" src="assets/flags/gb-eng.svg" alt="England" style="display:block;flex:0 1 22px;min-width:0;width:22px;height:auto;aspect-ratio:1 / 1;"><img data-rv="1" src="assets/flags/ae.svg" alt="United Arab Emirates" style="display:block;flex:0 1 22px;min-width:0;width:22px;height:auto;aspect-ratio:1 / 1;"><img data-rv="1" src="assets/flags/ca.svg" alt="Canada" style="display:block;flex:0 1 22px;min-width:0;width:22px;height:auto;aspect-ratio:1 / 1;"></div></div>
+                <div style="height:100px;display:flex;flex-direction:column;color:#ffffff;"><div style="flex:1;display:flex;align-items:flex-end;justify-content:center;padding-bottom:6px;"><div data-rv="1" data-scr="1" data-ty="display-s" data-tym="c" data-tyg style="font-family:{{ displayFont }};font-weight:700;font-size:24px;line-height:0.86;letter-spacing:-0.01em;white-space:nowrap;text-shadow:0 0 1.5px rgba(255,255,255,0.65), 0 0 8px rgba(255,255,255,0.3);">Global Exp</div></div><div style="flex:none;padding:0 6px 8px;"><p data-rv="1" data-scr="1" data-ty="body-l" data-tym="c" data-tyg style="margin:0;text-align:center;font-size:10.5px;line-height:13px;text-wrap:balance;text-shadow:0 0 1.5px rgba(255,255,255,0.65), 0 0 8px rgba(255,255,255,0.3);">My design solutions are helping users from 5 different countries</p></div></div>
+                <div style="position:absolute;left:0;right:0;top:100px;bottom:0;display:flex;flex-direction:column;justify-content:center;padding:3px 2px 0;"><div data-rv="1" data-scr="1" data-ty="caption" data-tym="c" data-tyc="muted" style="font-size:9.5px;line-height:12px;color:#d4d4d4;">Products built for</div><div style="display:flex;gap:5px;margin-top:5px;min-width:0;"><img data-rv="1" src="assets/flags/us.svg" alt="United States" style="display:block;flex:0 1 22px;min-width:0;width:22px;height:auto;aspect-ratio:1 / 1;"><img data-rv="1" src="assets/flags/in.svg" alt="India" style="display:block;flex:0 1 22px;min-width:0;width:22px;height:auto;aspect-ratio:1 / 1;"><img data-rv="1" src="assets/flags/gb-eng.svg" alt="England" style="display:block;flex:0 1 22px;min-width:0;width:22px;height:auto;aspect-ratio:1 / 1;"><img data-rv="1" src="assets/flags/ae.svg" alt="United Arab Emirates" style="display:block;flex:0 1 22px;min-width:0;width:22px;height:auto;aspect-ratio:1 / 1;"><img data-rv="1" src="assets/flags/ca.svg" alt="Canada" style="display:block;flex:0 1 22px;min-width:0;width:22px;height:auto;aspect-ratio:1 / 1;"></div></div>
               </div>
             </div>
             <div data-role="crt" data-hud-screen="1" aria-hidden="true" style="position:absolute;left:5px;right:5px;top:5px;height:100px;overflow:hidden;pointer-events:none;z-index:3;">
@@ -466,12 +467,12 @@ a:hover{color:#ffffff;}
             <div data-hud-screen="1" aria-hidden="true" style="position:absolute;left:5px;right:5px;top:5px;height:100px;background:rgba(217,217,217,0.3);z-index:1;"></div>
             <div data-hud-sets="1" data-crt-content="1" style="position:absolute;inset:0;z-index:2;">
               <div data-hud-set="A" style="position:absolute;inset:5px;">
-                <div style="height:100px;display:flex;flex-direction:column;color:#ffffff;"><div style="flex:1;min-height:0;display:flex;align-items:flex-end;justify-content:center;padding-bottom:6px;"><img data-rv="1" src="assets/skyline-alpha.png" alt="New York skyline" style="display:block;width:100%;height:50px;object-fit:cover;object-position:50% 100%;filter:drop-shadow(0 0 1.5px rgba(255,255,255,0.55)) drop-shadow(0 0 6px rgba(255,255,255,0.22));"></div><div style="flex:none;padding:0 6px 8px;"><p data-rv="1" data-scr="1" style="margin:0;text-align:center;font-size:10.5px;line-height:13px;text-wrap:balance;text-shadow:0 0 1.5px rgba(255,255,255,0.65), 0 0 8px rgba(255,255,255,0.3);">Currently based out of New York and stuck on the J train</p></div></div>
-                <div style="position:absolute;left:0;right:0;top:100px;bottom:0;display:flex;flex-direction:column;justify-content:center;padding:3px 2px 0;"><div data-rv="1" data-scr="1" style="font-size:9.5px;line-height:12px;color:#d4d4d4;">Alma Mater: New York Institute of Technology</div><div data-rv="1" data-scr="1" style="font-size:9.5px;line-height:12px;margin-top:2px;text-wrap:pretty;">Masters in UX/UI Design &amp; Development</div></div>
+                <div style="height:100px;display:flex;flex-direction:column;color:#ffffff;"><div style="flex:1;min-height:0;display:flex;align-items:flex-end;justify-content:center;padding-bottom:6px;"><img data-rv="1" src="assets/skyline-alpha.png" alt="New York skyline" style="display:block;width:100%;height:50px;object-fit:cover;object-position:50% 100%;filter:drop-shadow(0 0 1.5px rgba(255,255,255,0.55)) drop-shadow(0 0 6px rgba(255,255,255,0.22));"></div><div style="flex:none;padding:0 6px 8px;"><p data-rv="1" data-scr="1" data-ty="body-l" data-tym="c" data-tyg style="margin:0;text-align:center;font-size:10.5px;line-height:13px;text-wrap:balance;text-shadow:0 0 1.5px rgba(255,255,255,0.65), 0 0 8px rgba(255,255,255,0.3);">Currently based out of New York and stuck on the J train</p></div></div>
+                <div style="position:absolute;left:0;right:0;top:100px;bottom:0;display:flex;flex-direction:column;justify-content:center;padding:3px 2px 0;"><div data-rv="1" data-scr="1" data-ty="caption" data-tym="c" data-tyc="muted" style="font-size:9.5px;line-height:12px;color:#d4d4d4;">Alma Mater: New York Institute of Technology</div><div data-rv="1" data-scr="1" data-ty="body" data-tym="c" style="font-size:9.5px;line-height:12px;margin-top:2px;text-wrap:pretty;">Masters in UX/UI Design &amp; Development</div></div>
               </div>
               <div data-hud-set="B" aria-hidden="true" style="position:absolute;inset:5px;opacity:0;">
-                <div style="height:100px;display:flex;flex-direction:column;color:#ffffff;"><div style="flex:1;display:flex;align-items:flex-end;justify-content:center;padding-bottom:6px;"><div data-rv="1" data-scr="1" style="font-family:{{ displayFont }};font-weight:700;font-size:24px;line-height:0.86;letter-spacing:-0.01em;white-space:nowrap;text-shadow:0 0 1.5px rgba(255,255,255,0.65), 0 0 8px rgba(255,255,255,0.3);">Ex-Founder</div></div><div style="flex:none;padding:0 6px 8px;"><p data-rv="1" data-scr="1" style="margin:0;text-align:center;font-size:10.5px;line-height:13px;text-wrap:balance;text-shadow:0 0 1.5px rgba(255,255,255,0.65), 0 0 8px rgba(255,255,255,0.3);">I consulted with early stage startup founders &amp; SMBs</p></div></div>
-                <div style="position:absolute;left:0;right:0;top:100px;bottom:0;display:flex;flex-direction:column;justify-content:center;padding:3px 2px 0;"><div data-rv="1" data-scr="1" style="font-size:9.5px;line-height:12px;color:#d4d4d4;">My value</div><div data-rv="1" data-scr="1" style="font-size:9.5px;line-height:12px;margin-top:2px;text-wrap:pretty;">I ran workshops to upskill design teams in SMBs and legacy companies to leverage AI native workflows</div></div>
+                <div style="height:100px;display:flex;flex-direction:column;color:#ffffff;"><div style="flex:1;display:flex;align-items:flex-end;justify-content:center;padding-bottom:6px;"><div data-rv="1" data-scr="1" data-ty="display-s" data-tym="c" data-tyg style="font-family:{{ displayFont }};font-weight:700;font-size:24px;line-height:0.86;letter-spacing:-0.01em;white-space:nowrap;text-shadow:0 0 1.5px rgba(255,255,255,0.65), 0 0 8px rgba(255,255,255,0.3);">Ex-Founder</div></div><div style="flex:none;padding:0 6px 8px;"><p data-rv="1" data-scr="1" data-ty="body-l" data-tym="c" data-tyg style="margin:0;text-align:center;font-size:10.5px;line-height:13px;text-wrap:balance;text-shadow:0 0 1.5px rgba(255,255,255,0.65), 0 0 8px rgba(255,255,255,0.3);">I consulted with early stage startup founders &amp; SMBs</p></div></div>
+                <div style="position:absolute;left:0;right:0;top:100px;bottom:0;display:flex;flex-direction:column;justify-content:center;padding:3px 2px 0;"><div data-rv="1" data-scr="1" data-ty="caption" data-tym="c" data-tyc="muted" style="font-size:9.5px;line-height:12px;color:#d4d4d4;">My value</div><div data-rv="1" data-scr="1" data-ty="body" data-tym="c" style="font-size:9.5px;line-height:12px;margin-top:2px;text-wrap:pretty;">I ran workshops to upskill design teams in SMBs and legacy companies to leverage AI native workflows</div></div>
               </div>
             </div>
             <div data-role="crt" data-hud-screen="1" aria-hidden="true" style="position:absolute;left:5px;right:5px;top:5px;height:100px;overflow:hidden;pointer-events:none;z-index:3;">
@@ -500,12 +501,11 @@ a:hover{color:#ffffff;}
           <section data-crt-center="1" data-hud-center="1" style="position:relative;width:100%;height:100%;overflow:hidden;">
             <div data-hud-screen="1" aria-hidden="true" style="position:absolute;inset:0;z-index:1;background:linear-gradient(rgba(171,171,171,0.17), rgba(171,171,171,0.17)), #141414;"></div>
             <div data-crt-content="1" data-figure-mount="1" style="position:absolute;inset:0;z-index:2;"></div>
-            <div data-bio-src="1" style="position:absolute;inset:0;z-index:2;padding:20px 16px 0;opacity:0;pointer-events:none;color:#ffffff;font-family:{{ displayFont }};font-weight:700;font-size:11px;line-height:13.5px;">
-              <p data-bio-block="1" style="margin:0 0 12px;">HI, I’M MONIL!</p>
-              <p data-bio-block="1" style="margin:0;">I TRANSLATE AMBIGUITY FOR A LIVING. I LOVE DESIGNING FOR SYSTEMS TOO SMART TO BE SIMPLE AND I USE AI AS MY FORCE MULTIPLIER RATHER THAN A PROXY. I BRING THE DILIGENCE OF A CONSULTANT AND THE DEDICATION OF A CRAFTSMAN TO MY WORK. SOME OF MY WORK HAS HELPED CLOSE A $75M ACQUISITION AND FEW SERIES FUNDINGS. EVERY DECISION IS ANCHORED TO A BUSINESS OUTCOME, NOT JUST A VISUAL DIRECTION BECAUSE INFLUENTIAL &amp; TRUSTABLE PRODUCTS ARE BUILT BY INTENTIONAL DESIGN AND CARE, NOT BY SIMPLY SIMPLIFYING</p>
+            <div data-bio-src="1" data-ty="statement" data-tym="c" style="position:absolute;inset:0;z-index:2;display:flex;flex-direction:column;justify-content:center;box-sizing:border-box;padding:0 16px;opacity:0;pointer-events:none;color:#ffffff;font-family:{{ displayFont }};font-weight:700;font-size:11px;line-height:13.5px;">
+              <p data-bio-block="1" style="margin:0 0 12px;">Hi, I’m Monil!</p>
+              <p data-bio-block="1" style="margin:0;">I translate ambiguity for a living. I love designing for systems too smart to be simple and I use AI as my force multiplier rather than a proxy. I bring the diligence of a consultant and the dedication of a craftsman to my work. Some of my work has helped close a $75M acquisition and few series fundings. Every decision is anchored to a business outcome, not just a visual direction because influential &amp; trustable products are built by intentional design and care, not by simply simplifying</p>
             </div>
-            <div data-bio-out="1" aria-hidden="true" style="position:absolute;inset:0;z-index:2;padding:20px 16px 0;pointer-events:none;color:#ffffff;font-family:{{ displayFont }};font-weight:700;font-size:11px;line-height:13.5px;text-shadow:0 0 1.5px rgba(255,255,255,0.65), 0 0 8px rgba(255,255,255,0.3);"></div>
-            <canvas data-thread="1" aria-hidden="true" style="position:absolute;left:0;top:0;width:100%;height:100%;z-index:2;pointer-events:none;"></canvas>
+            <div data-bio-out="1" aria-hidden="true" data-ty="statement" data-tym="c" data-tyg style="position:absolute;inset:0;z-index:2;display:flex;flex-direction:column;justify-content:center;box-sizing:border-box;padding:0 16px;pointer-events:none;color:#ffffff;font-family:{{ displayFont }};font-weight:700;font-size:11px;line-height:13.5px;text-shadow:0 0 1.5px rgba(255,255,255,0.65), 0 0 8px rgba(255,255,255,0.3);"></div>
             <div data-role="crt" data-hud-screen="1" aria-hidden="true" style="position:absolute;inset:0;z-index:3;overflow:hidden;pointer-events:none;">
               <div style="position:absolute;inset:0;z-index:2;background-image:repeating-linear-gradient(180deg, rgba(0,0,0,0.26) 0px, rgba(0,0,0,0.26) 1px, rgba(0,0,0,0) 1px, rgba(0,0,0,0) 3px);"></div>
               <canvas data-crt-noise="1" width="240" height="96" style="position:absolute;inset:0;z-index:3;width:100%;height:100%;display:block;"></canvas>
@@ -533,12 +533,12 @@ a:hover{color:#ffffff;}
             <div data-hud-screen="1" aria-hidden="true" style="position:absolute;left:5px;right:5px;top:5px;height:100px;background:rgba(217,217,217,0.3);z-index:1;"></div>
             <div data-hud-sets="1" data-crt-content="1" style="position:absolute;inset:0;z-index:2;">
               <div data-hud-set="A" style="position:absolute;inset:5px;">
-                <div style="height:100px;display:flex;flex-direction:column;color:#ffffff;"><div style="flex:1;display:flex;align-items:flex-end;justify-content:center;padding-bottom:6px;"><div data-rv="1" data-scr="1" style="font-family:{{ displayFont }};font-weight:700;font-size:30px;line-height:0.86;letter-spacing:-0.01em;white-space:nowrap;text-shadow:0 0 1.5px rgba(255,255,255,0.65), 0 0 8px rgba(255,255,255,0.3);">6+ YoE</div></div><div style="flex:none;padding:0 6px 8px;"><p data-rv="1" data-scr="1" style="margin:0;text-align:center;font-size:10.5px;line-height:13px;text-wrap:balance;text-shadow:0 0 1.5px rgba(255,255,255,0.65), 0 0 8px rgba(255,255,255,0.3);">Working directly with founders, c-suite execs, cross-functional teams and engineers</p></div></div>
-                <div style="position:absolute;left:0;right:0;top:100px;bottom:0;display:flex;flex-direction:column;justify-content:center;padding:3px 2px 0;"><div data-rv="1" data-scr="1" style="font-size:9.5px;line-height:12px;color:#d4d4d4;">My superpower:</div><div data-rv="1" data-scr="1" style="font-size:9.5px;line-height:12px;margin-top:2px;text-wrap:pretty;">I’ve made it my business to understand different businesses. Design just happens to be one of my mediums to solve business problems</div></div>
+                <div style="height:100px;display:flex;flex-direction:column;color:#ffffff;"><div style="flex:1;display:flex;align-items:flex-end;justify-content:center;padding-bottom:6px;"><div data-rv="1" data-scr="1" data-ty="display" data-tym="c" data-tyg style="font-family:{{ displayFont }};font-weight:700;font-size:30px;line-height:0.86;letter-spacing:-0.01em;white-space:nowrap;text-shadow:0 0 1.5px rgba(255,255,255,0.65), 0 0 8px rgba(255,255,255,0.3);">6+ YoE</div></div><div style="flex:none;padding:0 6px 8px;"><p data-rv="1" data-scr="1" data-ty="body-l" data-tym="c" data-tyg style="margin:0;text-align:center;font-size:10.5px;line-height:13px;text-wrap:balance;text-shadow:0 0 1.5px rgba(255,255,255,0.65), 0 0 8px rgba(255,255,255,0.3);">Working directly with founders, c-suite execs, cross-functional teams and engineers</p></div></div>
+                <div style="position:absolute;left:0;right:0;top:100px;bottom:0;display:flex;flex-direction:column;justify-content:center;padding:3px 2px 0;"><div data-rv="1" data-scr="1" data-ty="caption" data-tym="c" data-tyc="muted" style="font-size:9.5px;line-height:12px;color:#d4d4d4;">My superpower:</div><div data-rv="1" data-scr="1" data-ty="body" data-tym="c" style="font-size:9.5px;line-height:12px;margin-top:2px;text-wrap:pretty;">I’ve made it my business to understand different businesses. Design just happens to be one of my mediums to solve business problems</div></div>
               </div>
               <div data-hud-set="B" aria-hidden="true" style="position:absolute;inset:5px;opacity:0;">
-                <div style="height:100px;display:flex;flex-direction:column;color:#ffffff;"><div style="flex:1;display:flex;align-items:flex-end;justify-content:center;padding-bottom:6px;"><div data-rv="1" data-scr="1" style="font-family:{{ displayFont }};font-weight:700;font-size:21px;line-height:0.86;letter-spacing:-0.01em;white-space:nowrap;text-shadow:0 0 1.5px rgba(255,255,255,0.65), 0 0 8px rgba(255,255,255,0.3);">AI Native DS</div></div><div style="flex:none;padding:0 6px 8px;"><p data-rv="1" data-scr="1" style="margin:0;text-align:center;font-size:10.5px;line-height:13px;text-wrap:balance;text-shadow:0 0 1.5px rgba(255,255,255,0.65), 0 0 8px rgba(255,255,255,0.3);">Built and scaled 4 design systems used by humans and agents alike</p></div></div>
-                <div style="position:absolute;left:0;right:0;top:100px;bottom:0;display:flex;flex-direction:column;justify-content:center;padding:3px 2px 0;"><div data-rv="1" data-scr="1" style="font-size:9.5px;line-height:12px;color:#d4d4d4;">Currently building:</div><div data-rv="1" data-scr="1" style="font-size:9.5px;line-height:12px;margin-top:2px;text-wrap:pretty;">A white-labeled, agent friendly design system that can empower legacy companies revamp their digital ecosystem with AI</div></div>
+                <div style="height:100px;display:flex;flex-direction:column;color:#ffffff;"><div style="flex:1;display:flex;align-items:flex-end;justify-content:center;padding-bottom:6px;"><div data-rv="1" data-scr="1" data-ty="display-s" data-tym="c" data-tyg style="font-family:{{ displayFont }};font-weight:700;font-size:21px;line-height:0.86;letter-spacing:-0.01em;white-space:nowrap;text-shadow:0 0 1.5px rgba(255,255,255,0.65), 0 0 8px rgba(255,255,255,0.3);">AI Native DS</div></div><div style="flex:none;padding:0 6px 8px;"><p data-rv="1" data-scr="1" data-ty="body-l" data-tym="c" data-tyg style="margin:0;text-align:center;font-size:10.5px;line-height:13px;text-wrap:balance;text-shadow:0 0 1.5px rgba(255,255,255,0.65), 0 0 8px rgba(255,255,255,0.3);">Built and scaled 4 design systems used by humans and agents alike</p></div></div>
+                <div style="position:absolute;left:0;right:0;top:100px;bottom:0;display:flex;flex-direction:column;justify-content:center;padding:3px 2px 0;"><div data-rv="1" data-scr="1" data-ty="caption" data-tym="c" data-tyc="muted" style="font-size:9.5px;line-height:12px;color:#d4d4d4;">Currently building:</div><div data-rv="1" data-scr="1" data-ty="body" data-tym="c" style="font-size:9.5px;line-height:12px;margin-top:2px;text-wrap:pretty;">A white-labeled, agent friendly design system that can empower legacy companies revamp their digital ecosystem with AI</div></div>
               </div>
             </div>
             <div data-role="crt" data-hud-screen="1" aria-hidden="true" style="position:absolute;left:5px;right:5px;top:5px;height:100px;overflow:hidden;pointer-events:none;z-index:3;">
@@ -566,12 +566,12 @@ a:hover{color:#ffffff;}
             <div data-hud-screen="1" aria-hidden="true" style="position:absolute;left:5px;right:5px;top:5px;height:100px;background:rgba(217,217,217,0.3);z-index:1;"></div>
             <div data-hud-sets="1" data-crt-content="1" style="position:absolute;inset:0;z-index:2;">
               <div data-hud-set="A" style="position:absolute;inset:5px;">
-                <div style="height:100px;display:flex;flex-direction:column;color:#ffffff;"><div style="flex:1;min-height:0;display:flex;align-items:flex-end;justify-content:center;padding-bottom:6px;"><img data-rv="1" src="assets/human-agent.png" alt="Human and agent pixel icons" style="display:block;max-width:100%;height:32px;width:auto;image-rendering:pixelated;filter:drop-shadow(0 0 1.5px rgba(255,255,255,0.55)) drop-shadow(0 0 6px rgba(255,255,255,0.22));"></div><div style="flex:none;padding:0 6px 8px;"><p data-rv="1" data-scr="1" style="margin:0;text-align:center;font-size:10.5px;line-height:13px;text-wrap:balance;text-shadow:0 0 1.5px rgba(255,255,255,0.65), 0 0 8px rgba(255,255,255,0.3);">Building solutions for humans &amp; agents with both in loop</p></div></div>
-                <div style="position:absolute;left:0;right:0;top:100px;bottom:0;display:flex;flex-direction:column;justify-content:center;padding:3px 2px 0;"><div data-rv="1" data-scr="1" style="font-size:9.5px;line-height:12px;color:#d4d4d4;">Current tech stack:</div><div style="display:flex;gap:5px;margin-top:5px;min-width:0;"><img data-rv="1" src="assets/stack/chatgpt.png" alt="ChatGPT" style="display:block;flex:0 1 22px;min-width:0;width:22px;height:auto;aspect-ratio:1 / 1;"><img data-rv="1" src="assets/stack/cursor.png" alt="Cursor" style="display:block;flex:0 1 22px;min-width:0;width:22px;height:auto;aspect-ratio:1 / 1;"><img data-rv="1" src="assets/stack/claude.png" alt="Claude" style="display:block;flex:0 1 22px;min-width:0;width:22px;height:auto;aspect-ratio:1 / 1;"><img data-rv="1" src="assets/stack/perplexity.png" alt="Perplexity" style="display:block;flex:0 1 22px;min-width:0;width:22px;height:auto;aspect-ratio:1 / 1;"><img data-rv="1" src="assets/stack/figma.png" alt="Figma" style="display:block;flex:0 1 22px;min-width:0;width:22px;height:auto;aspect-ratio:1 / 1;"><img data-rv="1" src="assets/stack/paper.png" alt="Paper" style="display:block;flex:0 1 22px;min-width:0;width:22px;height:auto;aspect-ratio:1 / 1;"></div></div>
+                <div style="height:100px;display:flex;flex-direction:column;color:#ffffff;"><div style="flex:1;min-height:0;display:flex;align-items:flex-end;justify-content:center;padding-bottom:6px;"><img data-rv="1" src="assets/human-agent.png" alt="Human and agent pixel icons" style="display:block;max-width:100%;height:32px;width:auto;image-rendering:pixelated;filter:drop-shadow(0 0 1.5px rgba(255,255,255,0.55)) drop-shadow(0 0 6px rgba(255,255,255,0.22));"></div><div style="flex:none;padding:0 6px 8px;"><p data-rv="1" data-scr="1" data-ty="body-l" data-tym="c" data-tyg style="margin:0;text-align:center;font-size:10.5px;line-height:13px;text-wrap:balance;text-shadow:0 0 1.5px rgba(255,255,255,0.65), 0 0 8px rgba(255,255,255,0.3);">Building solutions for humans &amp; agents with both in loop</p></div></div>
+                <div style="position:absolute;left:0;right:0;top:100px;bottom:0;display:flex;flex-direction:column;justify-content:center;padding:3px 2px 0;"><div data-rv="1" data-scr="1" data-ty="caption" data-tym="c" data-tyc="muted" style="font-size:9.5px;line-height:12px;color:#d4d4d4;">Current tech stack:</div><div style="display:flex;gap:5px;margin-top:5px;min-width:0;"><img data-rv="1" src="assets/stack/chatgpt.png" alt="ChatGPT" style="display:block;flex:0 1 22px;min-width:0;width:22px;height:auto;aspect-ratio:1 / 1;"><img data-rv="1" src="assets/stack/cursor.png" alt="Cursor" style="display:block;flex:0 1 22px;min-width:0;width:22px;height:auto;aspect-ratio:1 / 1;"><img data-rv="1" src="assets/stack/claude.png" alt="Claude" style="display:block;flex:0 1 22px;min-width:0;width:22px;height:auto;aspect-ratio:1 / 1;"><img data-rv="1" src="assets/stack/perplexity.png" alt="Perplexity" style="display:block;flex:0 1 22px;min-width:0;width:22px;height:auto;aspect-ratio:1 / 1;"><img data-rv="1" src="assets/stack/figma.png" alt="Figma" style="display:block;flex:0 1 22px;min-width:0;width:22px;height:auto;aspect-ratio:1 / 1;"><img data-rv="1" src="assets/stack/paper.png" alt="Paper" style="display:block;flex:0 1 22px;min-width:0;width:22px;height:auto;aspect-ratio:1 / 1;"></div></div>
               </div>
               <div data-hud-set="B" aria-hidden="true" style="position:absolute;inset:5px;opacity:0;">
-                <div style="height:100px;display:flex;flex-direction:column;color:#ffffff;"><div style="flex:1;display:flex;align-items:flex-end;justify-content:center;padding-bottom:6px;"><div data-rv="1" data-scr="1" style="font-family:{{ displayFont }};font-weight:700;font-size:32px;line-height:0.86;letter-spacing:-0.01em;white-space:nowrap;text-shadow:0 0 1.5px rgba(255,255,255,0.65), 0 0 8px rgba(255,255,255,0.3);">25+</div></div><div style="flex:none;padding:0 6px 8px;"><p data-rv="1" data-scr="1" style="margin:0;text-align:center;font-size:10.5px;line-height:13px;text-wrap:balance;text-shadow:0 0 1.5px rgba(255,255,255,0.65), 0 0 8px rgba(255,255,255,0.3);">Workshops, guest lectures, and upskilling sessions conducted for companies and universities</p></div></div>
-                <div style="position:absolute;left:0;right:0;top:100px;bottom:0;display:flex;flex-direction:column;justify-content:center;padding:3px 2px 0;"><div data-rv="1" data-scr="1" style="font-size:9.5px;line-height:12px;color:#d4d4d4;">I love teaching</div><div data-rv="1" data-scr="1" style="font-size:9.5px;line-height:12px;margin-top:2px;text-wrap:pretty;">I have helped companies set up their design teams &amp; processes and mentor early stage designers.</div></div>
+                <div style="height:100px;display:flex;flex-direction:column;color:#ffffff;"><div style="flex:1;display:flex;align-items:flex-end;justify-content:center;padding-bottom:6px;"><div data-rv="1" data-scr="1" data-ty="display" data-tym="c" data-tyg style="font-family:{{ displayFont }};font-weight:700;font-size:32px;line-height:0.86;letter-spacing:-0.01em;white-space:nowrap;text-shadow:0 0 1.5px rgba(255,255,255,0.65), 0 0 8px rgba(255,255,255,0.3);">25+</div></div><div style="flex:none;padding:0 6px 8px;"><p data-rv="1" data-scr="1" data-ty="body-l" data-tym="c" data-tyg style="margin:0;text-align:center;font-size:10.5px;line-height:13px;text-wrap:balance;text-shadow:0 0 1.5px rgba(255,255,255,0.65), 0 0 8px rgba(255,255,255,0.3);">Workshops, guest lectures, and upskilling sessions conducted for companies and universities</p></div></div>
+                <div style="position:absolute;left:0;right:0;top:100px;bottom:0;display:flex;flex-direction:column;justify-content:center;padding:3px 2px 0;"><div data-rv="1" data-scr="1" data-ty="caption" data-tym="c" data-tyc="muted" style="font-size:9.5px;line-height:12px;color:#d4d4d4;">I love teaching</div><div data-rv="1" data-scr="1" data-ty="body" data-tym="c" style="font-size:9.5px;line-height:12px;margin-top:2px;text-wrap:pretty;">I have helped companies set up their design teams &amp; processes and mentor early stage designers.</div></div>
               </div>
             </div>
             <div data-role="crt" data-hud-screen="1" aria-hidden="true" style="position:absolute;left:5px;right:5px;top:5px;height:100px;overflow:hidden;pointer-events:none;z-index:3;">
@@ -697,7 +697,7 @@ const RESUME_URL = '#'; // swap for the resume PDF path once it's uploaded
 // In the pinned desktop layout Card B is the set that swaps in, so the turn ends at the swap trigger.
 const END_ANCHOR = 0.7, SKIP_INTRO_Y = 24;
 // Section 1 → 2 happens in place (desktop): the hero stays pinned and the Work Map sits behind it in the same frame.
-// TL is in screen-heights of scroll after the A → B swap stretch (pinVh). close: side cards close; dissolve: figure → text
+// TL is in screen-heights of scroll after the A → B swap stretch (pinVh). close: side cards close; dissolve: figure → text (its pixels rearrange into the bio, see Morph in glyph-figure.js)
 // (Work Map cards boot in one by one inside it); sprout: wires grow; end: pin releases.
 // CLOSE_DELAY / DISSOLVE_DELAY (ms): extra time gaps after the scroll trigger and after the cards finish closing.
 // Section 2 → 3 (all scroll-scrubbed until the card is full size):
@@ -705,8 +705,7 @@ const END_ANCHOR = 0.7, SKIP_INTRO_Y = 24;
 // shut: the screen switches off like an old TV — top/bottom edges meet (a,d & b,c), then the line's ends meet in the middle;
 // grow: from that point the outline opens out (horizontal, then vertical) to the case-study card, which then forms on its own.
 const TL = { close: 0.15, dissolve: [0.5, 1.7], sprout: [1.8, 2.9], pull: [3.0, 3.8], shut: [3.85, 4.35], grow: [4.35, 5.0], end: 5.05 }, CLOSE_DELAY = 220, DISSOLVE_DELAY = 320;
-// THREAD_LEN: how many glyphs are in flight between the figure and the text cursor at once (the strand's length).
-const THREAD_LEN = 36, NAV_SHOW_DELAY = 700;
+const NAV_SHOW_DELAY = 700;
 // Nav: the active item (section in view, or last clicked) gets the grey grain fill.
 const NAV = [
   { id: 'stats', label: 'Stats', flex: '1 1 0', desk: true },
@@ -928,6 +927,7 @@ class Component extends DCLogic {
     const el = document.querySelector('[data-figure-mount]'); if (!el || this.fig) return;
     this.fig = window.GlyphFigure.mount(el, { getEndDelta: () => this.figEndDelta(), look: this.layout && this.layout.mobile ? { fill: 1.3, bottomPad: -0.27 } : undefined });
     if (this.figPending) { this.fig.reveal(this.figPending); this.figPending = null; }
+    this.giveBio();
   }
   revealFig(o) { if (this.fig) this.fig.reveal(o); else this.figPending = o; }
   figEndDelta() {
@@ -968,6 +968,7 @@ class Component extends DCLogic {
     cancelAnimationFrame(this.waitRaf); cancelAnimationFrame(this.figRaf); if (this.eng) this.eng.stop(); if (this.fig) this.fig.destroy();
     clearTimeout(this.navT); clearInterval(this.geoT); cancelAnimationFrame(this.mRaf); cancelAnimationFrame(this.spyRaf);
     if (this.crtIO) this.crtIO.disconnect(); if (this.geoRo) this.geoRo.disconnect();
+    clearTimeout(this.typeT); if (this.onType) window.removeEventListener('type:change', this.onType);
     window.removeEventListener('scroll', this.onS); ['wheel', 'touchmove', 'keydown', 'pointerdown'].forEach(t => window.removeEventListener(t, this.onInput)); window.removeEventListener('resize', this.onR); window.removeEventListener('computer:release', this.onRelease); if (window.__detents) delete window.__detents.hero; window.removeEventListener('keydown', this.onKey);
     if (this.ro) this.ro.disconnect(); if (this.bioRo) this.bioRo.disconnect();
   }
@@ -975,13 +976,14 @@ class Component extends DCLogic {
   buildBio() {
     const src = document.querySelector('[data-bio-src]'), out = document.querySelector('[data-bio-out]'), ce = this.center();
     if (!src || !out || !ce) return;
-    if (this.layout && this.layout.mobile) {
-      // mobile: largest bio size that still fits the middle screen
-      const fit = v => [src, out].forEach(e => { e.style.fontSize = v + 'px'; e.style.lineHeight = (v * 1.22).toFixed(2) + 'px'; });
-      let fs = 12.5; fit(fs);
+    {
+      // largest size that still fits the middle screen, starting from the type system's size (a little above it on phones)
+      const fit = v => [src, out].forEach(e => (v ? e.style.setProperty('font-size', v + 'px', 'important') : e.style.removeProperty('font-size')));
+      fit(0); let fs = (parseFloat(getComputedStyle(src).fontSize) || 24) * (this.layout && this.layout.mobile ? 1.15 : 1); fit(fs);
       const blks = src.querySelectorAll('[data-bio-block]'), last = blks[blks.length - 1];
-      const bottom = () => { if (!last) return 0; const k = (ce.getBoundingClientRect().height / Math.max(1, ce.offsetHeight)) || 1; return (last.getBoundingClientRect().bottom - src.getBoundingClientRect().top) / k; };
-      while (bottom() > src.clientHeight - 14 && fs > 8) { fs -= 0.25; fit(fs); }
+      const padY = 14;   // even breathing room above and below
+      const tall = () => { if (!last) return 0; const k = (ce.getBoundingClientRect().height / Math.max(1, ce.offsetHeight)) || 1; return (last.getBoundingClientRect().bottom - blks[0].getBoundingClientRect().top) / k; };
+      while (tall() > src.clientHeight - 2 * padY && fs > 8) { fs -= 0.25; fit(fs); }
     }
     if (this.eng) (this.bioLines || []).forEach(l => this.eng.cancel(l.el));
     out.textContent = '';
@@ -1002,51 +1004,34 @@ class Component extends DCLogic {
       groups.forEach(g => { const ld = document.createElement('div'); ld.textContent = g.join(' '); ld.style.whiteSpace = 'nowrap'; ld.setAttribute('data-scr', '1'); bd.appendChild(ld); lines.push({ el: ld, on: false, frac: 0 }); });
       out.appendChild(bd);
     });
-    const cr = ce.getBoundingClientRect(), k = cr.width / Math.max(1, ce.offsetWidth) || 1, chars = [];
+    const cr = ce.getBoundingClientRect(), k = cr.width / Math.max(1, ce.offsetWidth) || 1, chars = [], ls = parseFloat(getComputedStyle(out).letterSpacing) || 0;
     lines.forEach(l => {
       const st = this.H && this.H.prepScramble(l.el); if (!st) return;
-      st.chars.forEach(c => { const r = c.span.getBoundingClientRect(); c.span.style.visibility = 'hidden'; chars.push({ span: c.span, ch: c.final, x: (r.left + r.width / 2 - cr.left) / k, y: (r.top + r.height / 2 - cr.top) / k }); });
+      st.chars.forEach(c => { const r = c.span.getBoundingClientRect(); c.span.style.visibility = 'hidden'; chars.push({ span: c.span, ch: c.final, x: (r.left + r.width / 2 - cr.left) / k - ls / 2, y: (r.top + r.height / 2 - cr.top) / k }); });
     });
     const cs = getComputedStyle(out);
     this.bioFont = { size: parseFloat(cs.fontSize) || 24, family: cs.fontFamily, weight: cs.fontWeight };
-    this.bioLines = lines; this.thread = { chars, shown: 0, drawn: true };
+    this.bioLines = lines; this.thread = { chars, op: new Float32Array(chars.length) };
+    this.giveBio();
   }
-  // The bio is pulled out of the figure like yarn: a strand of glyphs runs from the dissolve front (sweeping across the
-  // figure's remaining width) to the text cursor, each glyph growing from figure-cell size into the bio type as it lands.
-  drawThread(front) {
-    const T = this.thread, ch = T.chars, N = ch.length, ce = this.center(), cv = document.querySelector('[data-thread]');
-    if (!cv || !ce || !N) return;
-    const L = THREAD_LEN, reduced = this.eng.reduced, g = clamp01(front);
-    const c = reduced ? N * g : -L + (N + L) * g;
-    const shown = Math.max(0, Math.min(N, Math.ceil(c)));
-    if (shown !== T.shown) { for (let i = Math.min(shown, T.shown); i < Math.max(shown, T.shown); i++) ch[i].span.style.visibility = i < shown ? '' : 'hidden'; T.shown = shown; }
-    const i0 = Math.max(0, Math.ceil(c)), i1 = reduced ? i0 : Math.min(N, Math.ceil(c + L));
-    if (i0 >= i1 && !T.drawn) return;
-    const gc = this.geo() && this.geo().ce;   // cached: no layout read per frame
-    const w = gc ? gc.ow : ce.offsetWidth, h = gc ? gc.oh : ce.offsetHeight, k = (gc ? gc.width : ce.getBoundingClientRect().width) / Math.max(1, w) || 1, dpr = Math.min(2, window.devicePixelRatio || 1);
-    const bw = Math.round(w * k * dpr), bh = Math.round(h * k * dpr);
-    if (cv.width !== bw || cv.height !== bh) { cv.width = bw; cv.height = bh; }
-    const x = cv.getContext('2d'); x.setTransform(1, 0, 0, 1, 0, 0); x.clearRect(0, 0, bw, bh);
-    T.drawn = i0 < i1; if (!T.drawn) return;
-    x.setTransform(k * dpr, 0, 0, k * dpr, 0, 0); x.textAlign = 'center'; x.textBaseline = 'middle';
-    const sp = this.fig && this.fig.frontSpan, x0 = sp ? sp.x0 * w : w * 0.4, x1 = sp ? sp.x1 * w : w * 0.6, sy = front * h;
-    const t = performance.now() / 1000, cell = this.fig ? this.fig.cellPx : 12, F = this.bioFont;
-    const CS = (window.FIGURE && window.FIGURE.charset) || '01#%*+=-:.', bend = 0.24 + 0.08 * Math.sin(t * 0.7);
-    for (let i = i1 - 1; i >= i0; i--) {
-      const p = clamp01(1 - (i - c) / L), d = ch[i], e = p * p * (3 - 2 * p);
-      const sx = x0 + (x1 - x0) * (0.5 + 0.5 * Math.sin(i * 0.45 + t * 1.3));
-      const dx = d.x - sx, dy = d.y - sy, len = Math.hypot(dx, dy) || 1, nx = -dy / len, ny = dx / len;
-      const cx = (sx + d.x) / 2 + nx * len * bend, cy = (sy + d.y) / 2 + ny * len * bend;
-      const wob = Math.sin(p * Math.PI) * 4 * Math.sin(t * 5 + i * 0.9), u = 1 - e;
-      const px = u * u * sx + 2 * u * e * cx + e * e * d.x + nx * wob, py = u * u * sy + 2 * u * e * cy + e * e * d.y + ny * wob;
-      const s = cell + (F.size - cell) * p * p, settled = p > 0.82;
-      x.font = settled ? F.weight + ' ' + s.toFixed(1) + 'px ' + F.family : '600 ' + s.toFixed(1) + 'px "IBM Plex Mono", ui-monospace, monospace';
-      x.fillStyle = settled ? '#ffffff' : 'rgba(225,240,255,' + (0.55 + 0.45 * p).toFixed(3) + ')';
-      x.fillText(settled ? d.ch : CS[(i * 7 + Math.floor(t * 14 + i)) % CS.length], px, py);
+  // tell the figure where every letter sits, so its pixels know where to go
+  giveBio() {
+    const ce = this.center(), T = this.thread; if (!this.fig || !ce || !T) return;
+    this.fig.setText(T.chars.map(c => ({ ch: c.ch, x: c.x, y: c.y })), this.bioFont, ce.offsetWidth, ce.offsetHeight);
+  }
+  // Letters turn into crisp type once their particles have arrived (and back into particles when pushed away).
+  drawBio(d) {
+    const T = this.thread, ch = T.chars; if (!ch.length || this.bioDis) return;
+    const A = this.fig && this.fig.charAlpha, live = A && A.length === ch.length, wait = this.fig && !this.fig.still && !live && d <= 0.9;
+    const flat = wait ? 0 : clamp01((d - 0.45) / 0.45);
+    for (let i = 0; i < ch.length; i++) {
+      const v = live ? A[i] : flat; if (v === T.op[i]) continue;
+      const st = ch[i].span.style; T.op[i] = v;
+      st.visibility = v > 0 ? '' : 'hidden'; st.opacity = v > 0 && v < 1 ? v.toFixed(3) : '';
     }
   }
   // Section 1 → 2. Desktop: the middle component holds its pinned spot after the hero releases, then docks into the
-  // Work Map's empty centre column. Over that stretch the figure dissolves top → bottom and the bio types in line by line.
+  // Work Map's empty centre column. Over that stretch the figure lets go of its pixels and they swim into place as the bio's letters.
   transition(dt) {
     const ce = this.center(), L = this.layout || {}, vh = this.ih || window.innerHeight, H = this.H; if (!ce || !H) return;
     const C = H.CONFIG.hero; let D = 0;
@@ -1068,9 +1053,10 @@ class Component extends DCLogic {
     this.dz = this.dz === undefined ? D : this.dz + (D - this.dz) * (1 - Math.exp(-dt / 600));
     window.__wmSprout = this.started ? (this.sprout ?? 0) : 0;
     this.stepWM(this.dz, vh, L.narrow);
-    const front = this.fig ? this.fig.setDissolve(this.dz) : this.dz;
+    const d = this.dz < 0.001 ? 0 : this.dz > 0.999 ? 1 : this.dz;
+    if (this.fig) this.fig.setDissolve(d);
     if (!this.thread || !this.started) return;
-    this.drawThread(this.dz > 0.001 ? front : -1);
+    this.drawBio(d);
   }
   // Wires grow (time-based) once every Work Map card is on; they retract twice as fast when the map closes.
   stepSprout(on, dt) {
@@ -1101,7 +1087,7 @@ class Component extends DCLogic {
     window.__wmPull = u;
     const wm = this.$('[data-role="wm-pull"]'), wv = q >= TL.shut[0] ? 'hidden' : '';
     if (wm && wm.style.visibility !== wv) wm.style.visibility = wv;
-    this.dissolveBio(u);
+    this.dissolveBio(u); if (this.fig) this.fig.setFade(1 - u * 4);   // the drifting pixels leave with the bio
     this.staticBoost = Math.min(1, u * 2.5);
     const s = seg(TL.shut[0], TL.shut[1]), sv = sm(clamp01(s / 0.55)), sh = sm(clamp01((s - 0.55) / 0.45));
     const g = seg(TL.grow[0], TL.grow[1]), gh = sm(clamp01(g / 0.45)), gv = sm(clamp01((g - 0.45) / 0.55)), reveal = q >= TL.grow[1];
@@ -1149,7 +1135,7 @@ class Component extends DCLogic {
     if (f >= 1 && this.bioGone === ch) return;
     if (f < 1) this.bioGone = null;
     if (f <= 0) {
-      if (this.bioDis) { this.bioDis = false; ch.forEach(c => { c.span.textContent = c.ch; c.span.style.opacity = ''; c.span.style.color = ''; c.span.style.visibility = ''; }); T.shown = ch.length; }
+      if (this.bioDis) { this.bioDis = false; ch.forEach(c => { c.span.textContent = c.ch; c.span.style.opacity = ''; c.span.style.color = ''; c.span.style.visibility = ''; }); T.op.fill(-1); }
       return;
     }
     this.bioDis = true;
@@ -1268,6 +1254,7 @@ class Component extends DCLogic {
       this.bootPending = true; this.buildBio();
       const src = document.querySelector('[data-bio-src]');
       if (src && typeof ResizeObserver !== 'undefined') { let w = src.offsetWidth; this.bioRo = new ResizeObserver(() => { if (src.offsetWidth !== w) { w = src.offsetWidth; this.buildBio(); } }); this.bioRo.observe(src); }
+      window.addEventListener('type:change', this.onType = () => { clearTimeout(this.typeT); this.typeT = setTimeout(() => { const s = document.querySelector('[data-bio-src]'), f = s && getComputedStyle(s); if (this.dead || !s) return; Promise.resolve(document.fonts && document.fonts.load(f.fontWeight + ' 24px ' + f.fontFamily)).catch(() => {}).then(() => { if (!this.dead) this.buildBio(); }); }, 140); });
     });
   }
   frame(now) {

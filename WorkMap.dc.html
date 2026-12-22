@@ -35,6 +35,14 @@
             <div data-hud-screen="1" style="position:absolute;inset:0;display:flex;align-items:center;justify-content:center;background:radial-gradient(circle at 50% 50%, #1e0b06 0%, #180905 80%);border:1px solid #d95a34;box-shadow:0 0 24px rgba(217,90,52,0.38), inset 0 0 18px rgba(217,90,52,0.12);">
               <img src="{{ b.logo }}" alt="{{ b.name }}" style="display:block;width:{{ b.w }}px;height:auto;max-width:{{ b.mw }}px;mix-blend-mode:lighten;filter:{{ b.fx }};-webkit-mask-image:{{ b.mask }};mask-image:{{ b.mask }};">
             </div>
+            <div data-hud-boot="1" data-w="120" data-h="120" aria-hidden="true" style="position:absolute;left:0;top:0;width:120px;height:120px;pointer-events:none;z-index:3;">
+              <div data-hud-fill="1" style="position:absolute;inset:0;background:#D9D9D9;opacity:0;transform-origin:50% 50%;"></div>
+            </div>
+          </div>
+        </sc-for>
+        <!-- labels: a layer of their own above every card, so none can cover one -->
+        <sc-for list="{{ leftBoxes }}" as="b" hint-placeholder-count="5">
+          <div data-node="{{ b.i }}" style="position:absolute;left:{{ b.x }}px;top:{{ b.y }}px;width:120px;height:120px;z-index:5;pointer-events:none;will-change:transform;">
             <div data-wm-label="{{ b.i }}" style="position:absolute;left:{{ b.lx }}px;top:{{ b.ly }}px;padding:2px;">
               <div data-lb-fill="1" aria-hidden="true" style="position:absolute;inset:0;z-index:2;background:#c44a25;opacity:0;transform:scale(0);transform-origin:50% 50%;pointer-events:none;"></div>
               <svg data-lb-c="1" width="100%" height="100%" preserveAspectRatio="none" style="position:absolute;inset:0;overflow:visible;opacity:0;">
@@ -44,9 +52,6 @@
                 <div style="position:absolute;inset:0;background-image:url(assets/noise-dark.svg);background-size:200px 200px;opacity:0.35;pointer-events:none;"></div>
                 <span style="position:relative;">{{ b.label }}</span>
               </div>
-            </div>
-            <div data-hud-boot="1" data-w="120" data-h="120" aria-hidden="true" style="position:absolute;left:0;top:0;width:120px;height:120px;pointer-events:none;z-index:3;">
-              <div data-hud-fill="1" style="position:absolute;inset:0;background:#D9D9D9;opacity:0;transform-origin:50% 50%;"></div>
             </div>
           </div>
         </sc-for>
@@ -65,6 +70,14 @@
             <div data-hud-screen="1" style="position:absolute;inset:0;display:flex;align-items:center;justify-content:center;background:radial-gradient(circle at 50% 50%, #1e0b06 0%, #180905 80%);border:1px solid #d95a34;box-shadow:0 0 24px rgba(217,90,52,0.38), inset 0 0 18px rgba(217,90,52,0.12);">
               <img src="{{ b.logo }}" alt="{{ b.name }}" style="display:block;width:{{ b.w }}px;height:auto;max-width:{{ b.mw }}px;mix-blend-mode:lighten;filter:{{ b.fx }};-webkit-mask-image:{{ b.mask }};mask-image:{{ b.mask }};">
             </div>
+            <div data-hud-boot="1" data-w="120" data-h="120" aria-hidden="true" style="position:absolute;left:0;top:0;width:120px;height:120px;pointer-events:none;z-index:3;">
+              <div data-hud-fill="1" style="position:absolute;inset:0;background:#D9D9D9;opacity:0;transform-origin:50% 50%;"></div>
+            </div>
+          </div>
+        </sc-for>
+        <!-- labels: a layer of their own above every card, so none can cover one -->
+        <sc-for list="{{ rightBoxes }}" as="b" hint-placeholder-count="4">
+          <div data-node="{{ b.i }}" style="position:absolute;left:{{ b.x }}px;top:{{ b.y }}px;width:120px;height:120px;z-index:5;pointer-events:none;will-change:transform;">
             <div data-wm-label="{{ b.i }}" style="position:absolute;left:{{ b.lx }}px;top:{{ b.ly }}px;padding:2px;">
               <div data-lb-fill="1" aria-hidden="true" style="position:absolute;inset:0;z-index:2;background:#c44a25;opacity:0;transform:scale(0);transform-origin:50% 50%;pointer-events:none;"></div>
               <svg data-lb-c="1" width="100%" height="100%" preserveAspectRatio="none" style="position:absolute;inset:0;overflow:visible;opacity:0;">
@@ -74,9 +87,6 @@
                 <div style="position:absolute;inset:0;background-image:url(assets/noise-dark.svg);background-size:200px 200px;opacity:0.35;pointer-events:none;"></div>
                 <span style="position:relative;">{{ b.label }}</span>
               </div>
-            </div>
-            <div data-hud-boot="1" data-w="120" data-h="120" aria-hidden="true" style="position:absolute;left:0;top:0;width:120px;height:120px;pointer-events:none;z-index:3;">
-              <div data-hud-fill="1" style="position:absolute;inset:0;background:#D9D9D9;opacity:0;transform-origin:50% 50%;"></div>
             </div>
           </div>
         </sc-for>
@@ -181,14 +191,17 @@ class Component extends DCLogic {
         const boxes = side === 'left' ? LEFT : RIGHT, mob = !!this.props.mobile;
         const minX = mob ? 0 : Math.min(...boxes.map(b => b.x)), maxX = mob ? MOB_W : Math.max(...boxes.map(b => b.x + 120));
         const bw = maxX - minX, s = mob ? w / MOB_W : Math.min(this.props.narrow ? 1 : 1.12, w / bw), tx = (w - bw * s) / 2 - minX * s;
-        const tf = 'translate(' + tx.toFixed(2) + 'px,0) scale(' + s.toFixed(4) + ')';
+        // phone: if the middle screen reaches into the lower group, move that group down so its cards and labels clear it
+        let ty = 0;
+        if (mob && side === 'right') { const m = document.querySelector('[data-figure-mount]'), r = m && m.getBoundingClientRect(); if (r && r.height) ty = Math.round(Math.max(0, Math.min(60, (r.bottom - wrap.getBoundingClientRect().top) / zf + 12))); }
+        const tf = 'translate(' + tx.toFixed(2) + 'px,' + ty + 'px) scale(' + s.toFixed(4) + ')';
         if (stage.style.transform !== tf) stage.style.transform = tf;
         const hh = ((mob ? MOB_H : 602) * s).toFixed(2) + 'px';
         if (wrap.style.height !== hh) wrap.style.height = hh;
         const wr = wrap.getBoundingClientRect();
-        geo[side] = { s, ox: (wr.left - sr.left) / zf + tx, oy: (wr.top - sr.top) / zf };
+        geo[side] = { s, ox: (wr.left - sr.left) / zf + tx, oy: (wr.top - sr.top) / zf + ty };
       }
-      geo.key = sr.width.toFixed(1) + ',' + geo.left.ox.toFixed(1) + ',' + geo.right.ox.toFixed(1) + ',' + geo.left.s;
+      geo.key = sr.width.toFixed(1) + ',' + geo.left.ox.toFixed(1) + ',' + geo.right.ox.toFixed(1) + ',' + geo.right.oy.toFixed(1) + ',' + geo.left.s;
       return geo;
     };
     const seg = (p, a, b) => clamp01((p - a) / (b - a));
@@ -226,6 +239,7 @@ class Component extends DCLogic {
       // label placement reads layout (offsetWidth/Height); sizes only change with layout or fonts, so re-place
       // when the geometry was re-measured (geo.lp unset) or once a second, not on every frame
       if (mob) { if (!geo.lp || now - geo.lp > 1000) { this.placeLabels(sec); geo.lp = now; } this.labelWant = this.allLinked ? new Set(LABEL_ORDER) : new Set(); }
+      else if (now - (this.lastPlace || 0) > 200) { this.lastPlace = now; this.clearLabels(sec, geo); }
       this.animLabels(sec, now);
       const P = typeof window.__wmSprout === 'number' ? window.__wmSprout : 1;
       const PU = typeof window.__wmPull === 'number' ? window.__wmPull : 0;
@@ -306,6 +320,20 @@ class Component extends DCLogic {
       const l = Math.max(-n.mx, Math.min(MOB_W - n.mx - lw, 60 - lw / 2)), t = Math.max(-n.my, Math.min(MOB_H - n.my - lh, 12 - lh));
       const L = l.toFixed(1) + 'px', T = t.toFixed(1) + 'px';
       if (el.style.left !== L) el.style.left = L; if (el.style.top !== T) el.style.top = T;
+    });
+  }
+  // Desktop: slide a label along its card just far enough to stay clear of the middle screen and the edge of the page.
+  clearLabels(sec, geo) {
+    const sr = sec.getBoundingClientRect(), z = (sr.width / (sec.offsetWidth || 1)) || 1, vw = document.documentElement.clientWidth;
+    const mid = document.querySelector('[data-figure-mount]'), mr = mid && mid.getBoundingClientRect();
+    const edge = Math.max(10, vw * 0.035), gap = 12;   // the curved glass darkens the outer few percent of the page
+    sec.querySelectorAll('[data-wm-label]').forEach(el => {
+      const n = NODES[+el.getAttribute('data-wm-label')]; if (!n || !el.offsetWidth) return;
+      const g = geo[n.side], s = g.s * z, x0 = sr.left + (g.ox + n.x * g.s) * z, w = el.offsetWidth * s;
+      let lo = edge, hi = vw - edge - w;
+      if (mr && mr.width && !this.props.narrow) { if (n.side === 'left') hi = Math.min(hi, mr.left - gap - w); else lo = Math.max(lo, mr.right + gap); }
+      const L = ((Math.max(lo, Math.min(hi, x0 + n.lx * s)) - x0) / s).toFixed(1) + 'px';
+      if (el.style.left !== L) el.style.left = L;
     });
   }
   componentWillUnmount() {

@@ -26,7 +26,7 @@ a:hover{color:#ffffff;}
 <div data-role="stage" style="zoom:{{ zoom }};display:flex;flex-wrap:wrap;align-items:flex-start;">
 
   <div data-role="accordion" onPointerEnter="{{ hold }}" onPointerLeave="{{ release }}" style="flex:1 1 730px;min-width:0;display:flex;flex-direction:column;">
-    <div style="height:52px;display:flex;align-items:center;padding:0 17px;border:1px solid #929292;margin-bottom:16px;font-family:'Redaction 35','Redaction',Georgia,serif;font-size:27px;line-height:32px;color:#ffffff;white-space:nowrap;overflow:hidden;">Tools, Traits, and strategies.</div>
+    <div data-ty="h2" style="height:52px;display:flex;align-items:center;padding:0 17px;border:1px solid #929292;margin-bottom:16px;font-family:'Redaction 35','Redaction',Georgia,serif;font-size:27px;line-height:32px;color:#ffffff;white-space:nowrap;overflow:hidden;">Tools, Traits, and strategies.</div>
 
     <sc-for list="{{ items }}" as="it" hint-placeholder-count="5">
       <div onPointerEnter="{{ it.enter }}" onPointerLeave="{{ it.leave }}" style="position:relative;margin-top:{{ it.mt }};">
@@ -35,7 +35,7 @@ a:hover{color:#ffffff;}
         <span style="position:absolute;right:-23px;top:29px;width:7px;height:7px;background:{{ it.wire }};display:{{ it.railDisplay }};"></span>
 
         <div data-fit="1" tabindex="0" role="button" aria-expanded="{{ it.expanded }}" onFocus="{{ it.focus }}" style="position:relative;z-index:1;height:64px;border:1px solid #ffffff;cursor:default;outline:none;">
-          <div style="position:absolute;inset:0;display:flex;align-items:center;padding:0 24px;overflow:hidden;background:{{ it.bg }};color:{{ it.fg }};font-family:'Redaction',Georgia,serif;font-size:40px;line-height:1;white-space:nowrap;transition:background-color 300ms ease, color 300ms ease;"><span data-fit-text="1">{{ it.title }}</span></div>
+          <div data-ty="h1" style="position:absolute;inset:0;display:flex;align-items:center;padding:0 24px;overflow:hidden;background:{{ it.bg }};color:{{ it.fg }};font-family:'Redaction',Georgia,serif;font-size:40px;line-height:1;white-space:nowrap;transition:background-color 300ms ease, color 300ms ease;"><span data-fit-text="1">{{ it.title }}</span></div>
           <span aria-hidden="true" style="position:absolute;left:-7px;top:-7px;width:12px;height:12px;background:#d9d9d9;pointer-events:none;opacity:{{ it.cornerOp }};transition:opacity 300ms ease;"></span>
           <span aria-hidden="true" style="position:absolute;right:-7px;top:-7px;width:12px;height:12px;background:#d9d9d9;pointer-events:none;opacity:{{ it.cornerOp }};transition:opacity 300ms ease;"></span>
           <span aria-hidden="true" style="position:absolute;left:-7px;bottom:-7px;width:12px;height:12px;background:#d9d9d9;pointer-events:none;opacity:{{ it.cornerOp }};transition:opacity 300ms ease;"></span>
@@ -50,7 +50,7 @@ a:hover{color:#ffffff;}
                   <div style="position:relative;max-width:100%;padding-top:{{ p.pt }};">
                     <span style="position:absolute;left:-33px;width:1px;top:{{ p.trunkTop }};bottom:{{ p.trunkBottom }};background:#ffffff;"></span>
                     <span style="position:absolute;left:-33px;width:33px;height:1px;top:{{ p.tick }};background:#ffffff;"></span>
-                    <div style="display:flex;align-items:center;gap:11.7px;min-height:33px;padding:3px 10px 3px 7.5px;background:#ffffff;color:#000000;font-family:'Redaction',Georgia,serif;font-size:20px;line-height:24px;">
+                    <div data-ty="h3" style="display:flex;align-items:center;gap:11.7px;min-height:33px;padding:3px 10px 3px 7.5px;background:#ffffff;color:#000000;font-family:'Redaction',Georgia,serif;font-size:20px;line-height:24px;">
                       <svg width="18" height="16" viewBox="75 168.5 18 16" fill="none" style="flex:0 0 auto;"><path d="M75 170.5V181.3C75 182.42 75 182.98 75.218 183.408C75.4097 183.784 75.7155 184.09 76.0918 184.282C76.5192 184.5 77.079 184.5 78.1969 184.5H89.8031C90.921 184.5 91.48 184.5 91.9074 184.282C92.2837 184.09 92.5905 183.784 92.7822 183.408C93.0002 182.98 93.0002 182.42 93.0002 181.3L93.0002 173.7C93.0002 172.58 93.0002 172.02 92.7822 171.592C92.5905 171.215 92.2839 170.91 91.9076 170.718C91.4798 170.5 90.9201 170.5 89.8 170.5H84M75 170.5H84M75 170.5C75 169.395 75.8954 168.5 77 168.5H80.6745C81.1637 168.5 81.4089 168.5 81.639 168.555C81.8431 168.604 82.0379 168.685 82.2168 168.795C82.4186 168.919 82.5918 169.092 82.9375 169.438L84 170.5" stroke="#000000" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"></path></svg>
                       <span data-chip-text="1">{{ p.t }}</span>
                     </div>

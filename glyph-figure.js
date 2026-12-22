@@ -14,7 +14,9 @@
   const EDGES = "|/-\\";
   const CHARSET = RAMP + DIGITS + EDGES;
   let THREE = null, threeP = null;
-  const loadThree = () => threeP || (threeP = import(THREE_URL).then(m => (THREE = m)));
+  // a dropped request shouldn't cost the page its model: try again a few times before giving up
+  const retry = async (fn, n = 4) => { for (let i = 0; ; i++) { try { return await fn(i); } catch (e) { if (i >= n - 1) throw e; await new Promise(r => setTimeout(r, 400 * (i + 1) * (i + 1))); } } };
+  const loadThree = () => threeP || (threeP = retry(i => import(THREE_URL + (i ? '?r=' + i : ''))).then(m => (THREE = m)).catch(e => { threeP = null; throw e; }));
   // Performance: the scroll offset is cached from scroll events. Reading the document's
   // bounding rect on every frame (the old docY) forced a full layout each frame.
   let SY = window.scrollY;
@@ -75,6 +77,36 @@ function makeAtlas(cw, ch) {
   return atlasTex;
 }
 
+/* =========================================================================
+   Morph (section 1 → 2): the figure's own pixels let go in soft clumps, swim through a slow current and settle as the
+   letters of the bio. Every particle keeps mass and a spring, so it lags, overshoots a touch and never moves in lockstep.
+   Scroll sets how far the change has gone; time keeps it moving, so stopping half-way leaves a living cloud.
+   ========================================================================= */
+const MORPH = {
+  max: 15000, maxSmall: 8000,      // particles that become letters (desktop / small boxes)
+  motes: 0.045,                    // extra ones that never settle and keep drifting around the text
+  release: [0.02, 0.50],           // share of the dissolve over which clumps let go
+  travel: 0.42,                    // share of the dissolve one particle needs to become a letter
+  flow: 0.105, flowFine: 0.016,    // size of the current / of the fine turbulence (share of the box width)
+  breathe: 0.055,                  // how much the cloud swells and contracts
+};
+const sstep = (a, b, v) => { const t = clamp01((v - a) / (b - a)); return t * t * (3 - 2 * t); };
+const rnd = n => { const s = Math.sin(n * 127.1 + 311.7) * 43758.5453; return s - Math.floor(s); };
+function vnoise(x, y) {
+  const xi = Math.floor(x), yi = Math.floor(y), fx = x - xi, fy = y - yi, u = fx * fx * (3 - 2 * fx), v = fy * fy * (3 - 2 * fy);
+  const h = (a, b) => rnd(a * 1.7 + b * 57.3);
+  return (h(xi, yi) * (1 - u) + h(xi + 1, yi) * u) * (1 - v) + (h(xi, yi + 1) * (1 - u) + h(xi + 1, yi + 1) * u) * v;
+}
+// pair two point sets so neighbours stay neighbours: split both into equal slices top → bottom, order each slice left → right
+function flowOrder(n, xs, ys, w, h, seed) {
+  const id = Array.from({ length: n }, (_, i) => i), ky = new Float32Array(n), kx = new Float32Array(n);
+  for (let i = 0; i < n; i++) { ky[i] = ys[i] + (rnd(i + seed) - 0.5) * h * 0.07; kx[i] = xs[i] + (rnd(i * 1.3 + seed) - 0.5) * w * 0.12; }
+  id.sort((a, b) => ky[a] - ky[b]);
+  const S = 14, out = [];
+  for (let s = 0; s < S; s++) out.push(...id.slice(Math.floor(n * s / S), Math.floor(n * (s + 1) / S)).sort((a, b) => kx[a] - kx[b]));
+  return out;
+}
+
   function mount(container, opts = {}) {
     const P = Object.assign({}, LOOK, opts.look || {});
     const reduceMotion = !!(window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches);
@@ -91,47 +123,161 @@ function makeAtlas(cw, ch) {
     let renderer, scene, camera, rt, quadScene, quadCam, pivot, sceneMat, asciiMat, ro, io, onWin, tear;
     let modelH = 1.9, modelW = 1.0;
     let dissolve = 0;
-    const BAND = 6;   // rows of break-up at the dissolve front
-    // d: 0 = whole figure, 1 = fully dissolved. Returns the front's position as a share of the box height (top → bottom).
-    function setDissolve(d) {
-      dissolve = clamp01(d);
-      if (!asciiMat || !asciiMat.uniforms.uDissolve) return dissolve;
-      const U = asciiMat.uniforms, rows = Math.max(1, Math.floor(U.uRes.value.y / U.uCell.value.y));
-      const front = -BAND + dissolve * (rows + 2 * BAND);
-      U.uDissolve.value = dissolve <= 0 ? -1e4 : front;
-      return front / rows;
+    // d: 0 = whole figure, 1 = all of it has become text.
+    function setDissolve(d) { dissolve = clamp01(d); return dissolve; }
+
+    /* ---- morph particles ---- */
+    let morphOff = false, text = null, relTex = null, pts = null, M = null, failed = false;
+    const boxOf = () => { const U = asciiMat.uniforms; return { w: U.uRes.value.x / U.uDpr.value, h: U.uRes.value.y / U.uDpr.value, dpr: U.uDpr.value }; };
+
+    // chars: [{ ch, x, y }] centres in the box's own units (w × h); font: { size, family, weight }
+    function setText(chars, font, w, h) { text = chars && chars.length && w && h ? { chars, font, w, h } : null; M = null; ready2 = null; }
+    // the heavy half of the set-up, done while the figure is at rest so the first scroll into the morph doesn't hitch
+    let ready2 = null;
+    function prepare() {
+      const B = boxOf(), ink = inkPoints(B);
+      ready2 = { B, R: buildRelease(), ink, oT: flowOrder(ink.X.length, ink.X, ink.Y, B.w, B.h, 5) };
     }
-    // Horizontal extent of the figure just below the dissolve front (container fractions) — where the thread unwinds from.
-    let span = null, rowBuf = null, reading = false;
-    const scanRow = (buf, rw) => {
-      let a = -1, b = -1;
-      for (let x = 0; x < rw; x++) if (buf[x * 4 + 2] > 127) { if (a < 0) a = x; b = x; }
-      if (a >= 0) span = { x0: a / rw, x1: (b + 1) / rw };
-    };
-    function sampleFront() {
-      if (!rt || !asciiMat || !asciiMat.uniforms.uDissolve) return;
-      const U = asciiMat.uniforms, cellH = U.uCell.value.y, Hd = U.uRes.value.y, rw = rt.width, rh = rt.height;
-      const yTop = (U.uDissolve.value + BAND * 0.6) * cellH;
-      if (yTop < 0 || yTop >= Hd) return;
-      const ry = Math.max(0, Math.min(rh - 1, Math.floor((Hd - yTop) / Hd * rh)));
-      if (!rowBuf || rowBuf.length < rw * 4) rowBuf = new Uint8Array(rw * 4);
-      // Performance: a synchronous readPixels stalls the CPU until the GPU has finished the
-      // frame, on every frame of the dissolve. The async readback returns the same row a
-      // frame or two later (the strand origin it feeds moves far slower than that).
-      if (renderer.readRenderTargetPixelsAsync && renderer.capabilities.isWebGL2 !== false) {
-        if (reading) return;
-        reading = true;
-        const buf = rowBuf;
-        try {
-          renderer.readRenderTargetPixelsAsync(rt, 0, ry, rw, 1, buf).then(() => { reading = false; scanRow(buf, rw); }, () => { reading = false; });
-          return;
-        } catch (e) { reading = false; }
+
+    // every pixel of ink in the bio, as [x, y, char] in canvas css px
+    function inkPoints(B) {
+      const kx = B.w / text.w, F = text.font, cv = document.createElement('canvas'), x = cv.getContext('2d', { willReadFrequently: true });
+      const scan = g => {   // g: sampling step in the text's own px
+        const cache = new Map(), X = [], Y = [], C = [], fs = F.size / g, S = Math.ceil(fs * 2);
+        text.chars.forEach((c, ci) => {
+          let pt = cache.get(c.ch);
+          if (!pt) {
+            pt = []; cv.width = S; cv.height = S; x.font = `${F.weight} ${fs}px ${F.family}`; x.textAlign = 'center'; x.fillStyle = '#fff';
+            const m = x.measureText(c.ch), A = m.fontBoundingBoxAscent || fs * 0.8, D = m.fontBoundingBoxDescent || fs * 0.2;
+            x.fillText(c.ch, S / 2, S / 2 + (A - D) / 2);
+            const d = x.getImageData(0, 0, S, S).data;
+            for (let j = 0; j < S; j++) for (let i = 0; i < S; i++) if (d[(j * S + i) * 4 + 3] > 110) pt.push((i + 0.5 - S / 2) * g, (j + 0.5 - S / 2) * g);
+            cache.set(c.ch, pt);
+          }
+          for (let i = 0; i < pt.length; i += 2) { X.push((c.x + pt[i]) * kx); Y.push((c.y + pt[i + 1]) * kx); C.push(ci); }
+        });
+        return { X, Y, C, g: g * kx };
+      };
+      const max = B.w < 420 ? MORPH.maxSmall : MORPH.max;
+      let r = scan(1); if (r.X.length > max) r = scan(Math.sqrt(r.X.length / max) * 1.02);
+      return r;
+    }
+
+    // when each glyph cell lets go: soft blobs, a little earlier towards the head
+    function buildRelease() {
+      const U = asciiMat.uniforms, cols = Math.ceil(U.uRes.value.x / U.uCell.value.x), rows = Math.ceil(U.uRes.value.y / U.uCell.value.y);
+      const v = new Float32Array(cols * rows), data = new Uint8Array(cols * rows), ar = U.uCell.value.x / U.uCell.value.y; let lo = 9, hi = -9;
+      for (let y = 0; y < rows; y++) for (let x = 0; x < cols; x++) {
+        const nx = x * ar / rows * 5.2, ny = y / rows * 5.2;
+        const n = 0.6 * vnoise(nx + 3.1, ny + 8.7) + 0.22 * vnoise(nx * 2.9, ny * 2.9) + 0.16 * rnd(x * 3.7 + y * 91.3) + 0.3 * (1 - y / rows);
+        v[y * cols + x] = n; if (n < lo) lo = n; if (n > hi) hi = n;
       }
-      renderer.readRenderTargetPixels(rt, 0, ry, rw, 1, rowBuf);
-      scanRow(rowBuf, rw);
+      const [r0, r1] = MORPH.release;
+      for (let i = 0; i < v.length; i++) { v[i] = r0 + (r1 - r0) * (v[i] - lo) / (hi - lo); data[i] = Math.round(v[i] * 255); v[i] = data[i] / 255; }
+      if (relTex) relTex.dispose();
+      relTex = new THREE.DataTexture(data, cols, rows, THREE.RedFormat, THREE.UnsignedByteType);
+      relTex.unpackAlignment = 1; relTex.minFilter = relTex.magFilter = THREE.NearestFilter; relTex.needsUpdate = true;
+      U.tRelease.value = relTex; U.uRelRes.value.set(cols, rows);
+      return { v, cols, rows };
     }
-    const ctrl = { state, params: P, canvas, reveal, hide, destroy, setDissolve, get ready() { return ready; },
-      get frontSpan() { return dissolve > 0 && dissolve < 1 ? span : null; },
+
+    // read the figure as it stands right now and give each of its pixels a place in the text
+    function capture() {
+      if (!ready2) prepare();
+      const { B, R, ink, oT } = ready2, U = asciiMat.uniforms, rw = rt.width, rh = rt.height, buf = new Uint8Array(rw * rh * 4);
+      renderer.readRenderTargetPixels(rt, 0, 0, rw, rh, buf);
+      const cw = U.uCell.value.x / B.dpr, ch = U.uCell.value.y / B.dpr, cx = [], cy = [], cl = [], cr = [];
+      for (let y = 0; y < R.rows; y++) for (let x = 0; x < R.cols; x++) {
+        const px = (x + 0.5) * cw, py = (y + 0.5) * ch, sx = Math.floor(px / B.w * rw), sy = Math.floor(py / B.h * rh);
+        if (sx >= rw || sy >= rh) continue;
+        const o = (sy * rw + sx) * 4; if (buf[o + 2] < 128) continue;
+        cx.push(px); cy.push(B.h - py); cl.push(buf[o] / 255); cr.push(R.v[y * R.cols + x]);
+      }
+      const nT = ink.X.length, nC = cx.length; if (!nC || !nT) return false;
+      const oC = flowOrder(nC, cx, cy, B.w, B.h, 11), nM = Math.round(nT * MORPH.motes), n = nT + nM;
+      const f = () => new Float32Array(n);
+      const m = { n, nT, B, g: ink.g, cell: Math.sqrt(cw * ch), hx: f(), hy: f(), tx: f(), ty: f(), x: f(), y: f(), vx: f(), vy: f(), lum: f(), rel: f(), sd: f(), on: new Uint8Array(n), ci: new Int32Array(n), live: 0,
+        cAll: new Float32Array(text.chars.length), cIn: new Float32Array(text.chars.length), cA: new Float32Array(text.chars.length), pos: new Float32Array(n * 2), dat: new Float32Array(n * 3) };
+      const late = dissolve > 0.9;   // arrived straight at the text (reload, link): start settled
+      for (let i = 0; i < n; i++) {
+        const mote = i >= nT, t = mote ? Math.floor(rnd(i) * nT) : oT[i], c = mote ? Math.floor(rnd(i * 2.3) * nC) : oC[Math.floor(i * nC / nT)];
+        m.sd[i] = rnd(i * 0.77 + 2.2); m.lum[i] = cl[c]; m.rel[i] = cr[c];
+        m.hx[i] = cx[c] + (rnd(i * 3.1) - 0.5) * cw; m.hy[i] = cy[c] + (rnd(i * 5.9) - 0.5) * ch;
+        m.tx[i] = ink.X[t]; m.ty[i] = ink.Y[t]; m.ci[i] = mote ? -1 : ink.C[t]; if (!mote) m.cAll[ink.C[t]]++;
+        m.x[i] = late ? m.tx[i] : m.hx[i]; m.y[i] = late ? m.ty[i] : m.hy[i]; m.on[i] = late ? 1 : 0;
+      }
+      if (late) m.cA.fill(1);
+      const geo = new THREE.BufferGeometry();
+      geo.setAttribute('position', new THREE.BufferAttribute(m.pos, 2).setUsage(THREE.DynamicDrawUsage));
+      geo.setAttribute('aDat', new THREE.BufferAttribute(m.dat, 3).setUsage(THREE.DynamicDrawUsage));
+      geo.boundingSphere = new THREE.Sphere(new THREE.Vector3(), 1e6);   // 2D points: nothing to measure or cull
+      if (pts.children[0].geometry) pts.children[0].geometry.dispose();
+      pts.children[0].geometry = geo; pts.children[0].material.uniforms.uBox.value.set(B.w, B.h, B.dpr);
+      M = m; return true;
+    }
+
+    // one physics step
+    function step(m, dt, t, d) {
+      const W = m.B.w, H = m.B.h, A = MORPH.flow * W, a2 = MORPH.flowFine * W, q = 6.2832 / (W * 0.85), q2 = 6.2832 / (W * 0.15), mx = W / 2, my = H / 2;
+      const breath = MORPH.breathe * Math.sin(t * 1.25);
+      const n = m.n, iv = 1 / MORPH.travel;
+      for (let i = 0; i < n; i++) {
+        const w = clamp01((d - m.rel[i]) * iv), mote = i >= m.nT;
+        if (w <= 0 && !m.on[i]) continue;
+        m.on[i] = 1;
+        let x = m.x[i], y = m.y[i], gx, gy, k = 130, z = 1.55;
+        if (w >= 1 && !mote) { gx = m.tx[i]; gy = m.ty[i]; }
+        else if (w <= 0) { gx = m.hx[i]; gy = m.hy[i]; }
+        else {
+          const e = w * w * w * (w * (w * 6 - 15) + 10), mid = mote ? Math.min(1, w * 3) * (w > 0.7 ? 1 - 0.62 * sstep(0.7, 1, w) : 1) : Math.pow(Math.sin(Math.PI * w), 0.85), sd = m.sd[i] * 0.45;
+          gx = m.hx[i] + (m.tx[i] - m.hx[i]) * e; gy = m.hy[i] + (m.ty[i] - m.hy[i]) * e;
+          // divergence-free current, read where the particle is now: it streams and folds without ever bunching up
+          const px = x * q, py = y * q, fx = x * q2, fy = y * q2;
+          const cx = Math.cos(py + t * 0.55 + sd) + 0.6 * Math.cos(1.7 * py - 0.8 * px - t * 0.38 + 1.3) , cy = -Math.cos(px * 1.1 - t * 0.47 + sd) + 0.48 * Math.cos(1.7 * py - 0.8 * px - t * 0.38 + 1.3);
+          gx += mid * (A * cx + a2 * Math.sin(fy + t * 1.4 + sd * 5) + (gx - mx) * breath); gy += mid * (A * cy + a2 * Math.cos(fx - t * 1.2 + sd * 5) + (gy - my) * breath);
+          k = 130 - 78 * mid; z = 1.55 - 0.3 * mid;
+        }
+        let ax = (gx - x) * k, ay = (gy - y) * k;
+        const c = Math.sqrt(k) * z, vx = (m.vx[i] + ax * dt) / (1 + c * dt), vy = (m.vy[i] + ay * dt) / (1 + c * dt);
+        m.vx[i] = vx; m.vy[i] = vy; m.x[i] = x += vx * dt; m.y[i] = y += vy * dt;
+        if (w <= 0 && Math.abs(x - gx) + Math.abs(y - gy) < 2.5) { m.on[i] = 0; m.vx[i] = m.vy[i] = 0; m.x[i] = gx; m.y[i] = gy; }
+      }
+    }
+
+    function morphFrame(dt, t) {
+      const U = asciiMat.uniforms;
+      if (!ready2 && text && !reduceMotion && state.phase === 'scroll') { prepare(); return !!M; }
+      if (dissolve > 0 && !M && text && !reduceMotion) capture();
+      U.uMorph.value = dissolve > 0 && (M || relTex || reduceMotion || !text) ? dissolve : -1;
+      if (!relTex && dissolve > 0) buildRelease();
+      if (!M) return false;
+      const m = M, steps = Math.min(5, Math.max(1, Math.round(dt * 90)));
+      for (let s = 0; s < steps; s++) step(m, Math.min(dt, 0.066) / steps, t, dissolve);
+      // a letter that has all its particles becomes crisp type
+      m.cIn.fill(0); let live = 0;
+      for (let i = 0; i < m.nT; i++) if (m.on[i] && dissolve - m.rel[i] >= MORPH.travel && Math.abs(m.x[i] - m.tx[i]) + Math.abs(m.y[i] - m.ty[i]) < 1.7) m.cIn[m.ci[i]]++;
+      for (let c = 0; c < m.cA.length; c++) { const full = m.cIn[c] >= m.cAll[c] * 0.9; m.cA[c] = clamp01(m.cA[c] + (full ? dt / 0.28 : -dt / 0.1)); }
+      const iv = 1 / MORPH.travel, home = m.cell * 0.62, rest = m.g * 1.08;
+      for (let i = 0; i < m.n; i++) {
+        const o = i * 3; if (!m.on[i]) { m.dat[o + 1] = 0; continue; }
+        live++;
+        const w = clamp01((dissolve - m.rel[i]) * iv), e = sstep(0, 1, w), mid = Math.sin(Math.PI * w), sd = m.sd[i], mote = i >= m.nT;
+        m.pos[i * 2] = m.x[i]; m.pos[i * 2 + 1] = m.y[i];
+        m.dat[o] = home + (rest - home) * e + mid * (sd * sd * 1.1 - 0.42) * home;
+        const lit = 0.1 + 0.8 * Math.pow(m.lum[i], 1.35);   // the figure's light and shade travels with its pixels
+        m.dat[o + 1] = mote ? (0.16 + 0.2 * Math.sin(t * (0.5 + sd) + sd * 40)) * Math.min(1, w * 6) + 0.12 : (lit + (1 - lit) * e * e) * (1 - m.cA[m.ci[i]]);
+        m.dat[o + 2] = Math.min(1, mid * 1.2) * (sd < 0.5 ? -1 : 1) * (0.35 + 0.65 * Math.abs(sd * 2 - 1));
+      }
+      m.live = live;
+      const g = pts.children[0].geometry; g.attributes.position.needsUpdate = true; g.attributes.aDat.needsUpdate = true;
+      if (dissolve <= 0 && !live) M = null;   // back in one piece: read the pose afresh next time
+      return live > 0;
+    }
+    const ctrl = { state, params: P, canvas, reveal, hide, destroy, setDissolve, setText, get ready() { return ready; },
+      // how far each bio letter has formed (0–1), or null while the particles aren't running (no WebGL, reduced motion, loading)
+      get charAlpha() { return M ? M.cA : null; }, get still() { return reduceMotion || failed || morphOff || !ready || !shown; },
+      setFade(v) { if (pts) pts.children[0].material.uniforms.uFade.value = clamp01(v); },
+      get particles() { return M; },
       get cellPx() { return asciiMat ? asciiMat.uniforms.uCell.value.y / asciiMat.uniforms.uDpr.value : 12; } };
 
     function progressNow() {
@@ -174,7 +320,7 @@ function makeAtlas(cw, ch) {
       const tanH = 2 * Math.tan(fov / 2);
       baseDist = Math.max((modelH / P.fill) / tanH, (modelW / 0.92) / (tanH * camera.aspect));
       halfTan = tanH / 2;
-      placeCamera();
+      placeCamera(); M = null; ready2 = null; if (relTex) { relTex.dispose(); relTex = null; }
     }
     // At rest the feet sit on the bottom edge; zoom (1 → P.zoom) follows the smoothed yaw, so it coasts with the turn.
     let baseDist = 1, halfTan = 0.25, zoomK = 0;
@@ -222,8 +368,11 @@ function makeAtlas(cw, ch) {
       sceneMat.uniforms.uTime.value = t; U.uTime.value = t;
       if (!shown) return;   // loop runs, nothing drawn until the load animation has finished
       renderer.setRenderTarget(rt); renderer.render(scene, camera);
-      if (dissolve > 0 && dissolve < 1) sampleFront(); else span = null;
+      let cloud = false;
+      if (!morphOff) try { cloud = morphFrame(dt, t); } catch (e) { morphOff = true; M = null; console.error('[GlyphFigure] morph off', e); }   // the model itself always draws
+      if (morphOff) { if (dissolve > 0 && !relTex) buildRelease(); U.uMorph.value = dissolve > 0 ? dissolve : -1; }
       renderer.setRenderTarget(null); renderer.render(quadScene, quadCam);
+      if (cloud) { renderer.autoClear = false; renderer.render(pts, quadCam); renderer.autoClear = true; }
     }
     function setRunning(on) {
       if (on === running || dead) return;
@@ -234,18 +383,17 @@ function makeAtlas(cw, ch) {
     function destroy() {
       dead = true; setRunning(false);
       if (ro) ro.disconnect(); if (io) io.disconnect(); if (onWin) window.removeEventListener('resize', onWin);
-      if (renderer) renderer.dispose();
+      if (renderer) { renderer.dispose(); renderer.forceContextLoss(); }   // hand the graphics context back, browsers only allow a few
       canvas.remove();
     }
 
     (async () => {
       // Performance: the model and photo download in parallel with three.js instead of
       // waiting for it to finish first (same files, same result, one round trip sooner).
-      const glbP = fetch(opts.glbUrl || 'assets/figure/figure.glb').then(r => r.arrayBuffer());
-      const img = new Image();
-      const imgP = new Promise((res, rej) => { img.onload = res; img.onerror = rej; });   // onload, not decode(): decode() can stall in hidden/throttled frames
-      img.src = opts.photoUrl || 'assets/figure/photo.jpg';
-      glbP.catch(() => {}); imgP.catch(() => {});   // awaited below; avoid unhandled-rejection noise if three.js fails first
+      const glbP = retry(() => fetch(opts.glbUrl || 'assets/figure/figure.glb').then(r => { if (!r.ok) throw new Error('model ' + r.status); return r.arrayBuffer(); }));
+      let img;   // the photo only adds tone; without it the model still shows
+      const imgP = retry(() => new Promise((res, rej) => { img = new Image(); img.onload = res; img.onerror = () => rej(new Error('photo')); img.src = opts.photoUrl || 'assets/figure/photo.jpg'; })).then(() => true, () => false);   // onload, not decode(): decode() can stall in hidden/throttled frames
+      glbP.catch(() => {});   // awaited below; avoid unhandled-rejection noise if three.js fails first
       await loadThree(); if (dead) return;
     sceneMat = new THREE.ShaderMaterial({
       uniforms: { uTime: { value: 0 }, uDepthRange: { value: new THREE.Vector2(1, 3) }, uProj: { value: new THREE.Vector4() }, tPhoto: { value: null }, uPhoto: { value: 1 }, uNeckY: { value: 0.47 }, uHeadContrast: { value: 1 }, uBodyDim: { value: 1 } },
@@ -310,7 +458,7 @@ function makeAtlas(cw, ch) {
         uniform vec2 uRes, uCell; uniform float uTime, uDpr;
         uniform float uRampN, uDigit0, uEdge0, uEdge, uAO, uDetail, uCount, uGamma, uIrid, uSplit, uFringe, uFlicker, uRain, uScan, uBgDots;
         uniform vec4 uTear;
-        uniform float uDissolve, uBand;
+        uniform sampler2D tRelease; uniform vec2 uRelRes; uniform float uMorph;
     
         float hash(vec2 p){ p = fract(p * vec2(123.34, 456.21)); p += dot(p, p + 45.32); return fract(p.x * p.y); }
         float glyph(float idx, vec2 luv){
@@ -429,11 +577,11 @@ function makeAtlas(cw, ch) {
             col = vec3(glyph(1.0, luv)) * on * tw * vec3(0.8, 0.9, 1.0);
           }
     
-          // dissolve (section 1 → 2): rows above the front are gone; cells at the front break up at random and flare
-          float frontD = rowFromTop - uDissolve;
-          float keep = step(0.0, frontD + hash(cell * 0.71 + 5.3) * uBand);
-          float flare = (1.0 - smoothstep(0.0, uBand, abs(frontD))) * keep;
-          col *= keep * (1.0 + 0.9 * flare);
+          // morph (section 1 → 2): a cell goes dark the moment its pixels let go as particles; just before, it glows
+          if (uMorph >= 0.0) {
+            float left = texture2D(tRelease, (cell + 0.5) / uRelRes).r - uMorph;
+            col *= step(0.0, left) * (1.0 + 0.8 * (1.0 - smoothstep(0.0, 0.05, left)));
+          }
 
           // scanlines + gentle vignette
           col *= 1.0 - uScan * step(0.5, fract(frag.y / (2.0 * uDpr)));
@@ -468,22 +616,34 @@ function makeAtlas(cw, ch) {
         const sx = S / CW, ox = (CX + c.x * S - X0) / CW;
         const sy = S / CH, oy = 1 - (TOP + (ymax - c.y) * S - Y0) / CH;
         sceneMat.uniforms.uProj.value.set(sx, sy, ox, oy);
-        await imgP;
-        const pt = new THREE.Texture(img); pt.needsUpdate = true; pt.colorSpace = THREE.NoColorSpace;
+        const hasPhoto = await imgP; if (dead) return; if (!hasPhoto) P.photo = 0;
+        const pt = new THREE.Texture(hasPhoto ? img : null); pt.needsUpdate = hasPhoto; pt.colorSpace = THREE.NoColorSpace;
         sceneMat.uniforms.tPhoto.value = pt;
       }
       asciiMat.uniforms.tScene.value = rt.texture;
-      asciiMat.uniforms.uDissolve = { value: -1e4 }; asciiMat.uniforms.uBand = { value: BAND };
+      Object.assign(asciiMat.uniforms, { tRelease: { value: null }, uRelRes: { value: new THREE.Vector2(1, 1) }, uMorph: { value: -1 } });
+      pts = new THREE.Scene();
+      const pMat = new THREE.ShaderMaterial({
+        uniforms: { uBox: { value: new THREE.Vector3(1, 1, 1) }, uFade: { value: 1 } },
+        vertexShader: `attribute vec3 aDat; uniform vec3 uBox; varying float vA; varying float vT;
+          void main(){ vA = aDat.y; vT = aDat.z; gl_PointSize = max(1.0, aDat.x * uBox.z);
+            gl_Position = aDat.y <= 0.003 ? vec4(2.0, 2.0, 0.0, 1.0) : vec4(position.x / uBox.x * 2.0 - 1.0, 1.0 - position.y / uBox.y * 2.0, 0.0, 1.0); }`,
+        // in flight the pixels carry the figure's own red / blue split; at rest they are white
+        fragmentShader: `precision mediump float; uniform float uFade; varying float vA; varying float vT;
+          void main(){ float k = abs(vT) * 0.55; vec3 c = mix(vec3(1.0), vT > 0.0 ? vec3(1.0, 0.62, 0.5) : vec3(0.55, 0.85, 1.0), k); float a = vA * uFade; gl_FragColor = vec4(c * a, a); }`,
+        depthTest: false, depthWrite: false, transparent: true, blending: THREE.CustomBlending, blendEquation: THREE.AddEquation, blendSrc: THREE.OneFactor, blendDst: THREE.OneFactor, blendSrcAlpha: THREE.OneFactor, blendDstAlpha: THREE.OneFactor,
+      });
+      const cloudPts = new THREE.Points(new THREE.BufferGeometry(), pMat); cloudPts.frustumCulled = false; pts.add(cloudPts);
       await loadFont(); if (dead) return;
       syncUniforms(); layout();
       ro = new ResizeObserver(() => layout()); ro.observe(container);
       onWin = () => layout(); window.addEventListener('resize', onWin);
       io = new IntersectionObserver(([e]) => setRunning(e.isIntersecting), { threshold: 0 }); io.observe(container);
       ready = true;
-      window.FIGURE = { params: P, state, charset: CHARSET, ramp: RAMP, uniforms: asciiMat.uniforms, relayout: layout, sync: syncUniforms, setDissolve, controller: ctrl };
-      setDissolve(dissolve);
+      window.FIGURE = { params: P, state, charset: CHARSET, ramp: RAMP, uniforms: asciiMat.uniforms, relayout: layout, sync: syncUniforms, setDissolve, morph: MORPH, controller: ctrl };
       if (pending) { const o = pending; pending = null; reveal(o); }
     })().catch(err => {
+      failed = true;   // the bio then shows without waiting for a morph that can never run
       console.error('[GlyphFigure]', err);
       // three.js, the model or WebGL failed: show the portrait the figure is projected from, so the hero is never an empty hole
       if (dead || container.querySelector('[data-figure-fallback]')) return;
