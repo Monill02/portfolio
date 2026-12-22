@@ -404,12 +404,15 @@ class Component extends DCLogic {
       v.addEventListener('loadstart', () => { if (v.__near) { const p = v.play(); if (p && p.catch) p.catch(() => {}); } });
       if (this.vidIO) this.vidIO.observe(v); else { v.preload = 'auto'; v.play().catch(() => {}); }
     }), 500);
-    // sticky stop just after each case switches in, so it can play before the next one (see scroll-feel.js)
+    // positions just after each case switches in, so it can play before the next one (see scroll-feel.js). Case 1's own is
+    // 'hero-case' (index.html), where the card finishes opening. On phones they are landing points for the squares only.
     (window.__detents = window.__detents || {}).cases = () => {
-      const tr = this.track(), g = this.state.geo; if (!tr || !g || this.state.mobile) return [];
+      const tr = this.track(), g = this.state.geo; if (!tr || !g) return [];
       const n = CASES.length, per = Math.max(1, g.trackH - g.stickH) / n, y0 = (this.trTop != null ? this.trTop : tr.getBoundingClientRect().top + window.scrollY) - g.top, out = [];   // cached offset: runs on every wheel event
-      for (let i = 1; i < n; i++) out.push({ id: 'case-' + (i + 1), label: 'Case ' + (i + 1) + ' in place', strength: 'soft', y: y0 + i * per + per * 0.12 });
-      out.push({ id: 'cases-end', label: 'Case studies end', strength: 'soft', y: y0 + n * per });
+      const link = this.state.mobile;
+      if (link) out.push({ id: 'case-1', label: 'Case 1', link, y: y0 + 2 });
+      for (let i = 1; i < n; i++) out.push({ id: 'case-' + (i + 1), label: 'Case ' + (i + 1) + ' in place', link, y: y0 + i * per + (link ? 2 : per * 0.12) });
+      out.push({ id: 'cases-end', label: 'Case studies end', link, y: y0 + n * per });
       return out;
     };
   }
@@ -647,14 +650,7 @@ class Component extends DCLogic {
     });
   }
 
-  goTo(i) {
-    const tr = this.track();
-    if (!tr) return;
-    const g = this.state.geo || { top: 0, trackH: tr.offsetHeight, stickH: window.innerHeight };
-    const dist = Math.max(1, g.trackH - g.stickH);
-    const start = tr.getBoundingClientRect().top + window.scrollY - g.top;
-    window.scrollTo({ top: start + (i * dist) / CASES.length + 2, behavior: this.reduce ? 'auto' : 'smooth' });
-  }
+  goTo(i) { if (window.__scrollFeel) window.__scrollFeel.goTo(i === 0 && !this.state.mobile ? 'hero-case' : 'case-' + (i + 1)); }
 
   renderVals() {
     const { idx, sub, mobile, geo } = this.state;

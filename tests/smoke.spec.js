@@ -44,7 +44,6 @@ test.describe('nav', () => {
     let last = -1;
     for (const id of ['work', 'articles', 'testimonials', 'contact']) {
       await page.locator(`[data-nv="item"][data-nv-id="${id}"]`).click({ force: true });
-      await page.waitForFunction(() => !window.__navBusy, null, { timeout: 5000 }).catch(() => {});
       await page.waitForTimeout(2200);   // click travel is eased over ~1-2 s
       const y = await page.evaluate(() => scrollY);
       const top = await page.evaluate(i => document.getElementById(i).getBoundingClientRect().top, id);
@@ -76,7 +75,7 @@ test.describe('hero figure', () => {
   });
 });
 
-test.describe('CRT warp quality governor', () => {
+test.describe('CRT curve', () => {
   const filter = page => page.evaluate(() => getComputedStyle(document.documentElement).filter);
 
   test('?fx= forces a tier', async ({ page }) => {
@@ -90,43 +89,25 @@ test.describe('CRT warp quality governor', () => {
     }
   });
 
-  test('steps down full -> lite -> off and the page keeps working', async ({ page }) => {
-    await page.goto('/?fx=full');
-    await ready(page);
-    await page.waitForTimeout(800);
-    const seen = [];
-    await page.exposeFunction('__seen', t => seen.push(t));
-    await page.evaluate(() => addEventListener('crt:tier', e => window.__seen(e.detail.tier)));
-    await page.evaluate(() => window.__crtWarpTierSet('lite'));
-    await page.evaluate(() => window.__crtWarpTierSet('off'));
-    await page.waitForTimeout(300);
-    expect(seen).toEqual(['lite', 'off']);
-    expect(await filter(page)).toBe('none');
-    await wheelTo(page, 1500);
-    expect(page.problems).toEqual([]);
-  });
-
-  test('on a slow machine the governor steps the warp down by itself, only ever downwards', async ({ page }) => {
-    await page.goto('/');                          // no ?fx: the governor is live
+  test('the curve never changes during a visit, even on a machine that struggles', async ({ page }) => {
+    test.setTimeout(150_000);
+    // what an earlier version of the site may have left behind in this tab
+    await page.addInitScript(() => { try { sessionStorage.setItem('crt-tier', 'off'); } catch (e) {} });
+    await page.goto('/');
     await ready(page);
     await page.waitForTimeout(1500);
-    const start = await page.evaluate(() => window.__crtWarpTier());
-    test.skip(start === 'off', 'already off on this environment');
-    const seen = [start];
-    await page.exposeFunction('__seen', t => seen.push(t));
-    await page.evaluate(() => addEventListener('crt:tier', e => window.__seen(e.detail.tier)));
-    // simulate a weak device: every frame burns 32 ms on the main thread (> the governor's 26 ms 'slow frame'), while a
-    // visitor keeps scrolling. The wheel is driven from inside the page so the saturated main thread can't starve the test.
-    await page.evaluate(() => {
-      (function burn() { requestAnimationFrame(() => { const t = performance.now(); while (performance.now() - t < 32); burn(); }); })();
-      let n = 0; const id = setInterval(() => { dispatchEvent(new WheelEvent('wheel', { deltaY: 90, cancelable: true, bubbles: true })); if (++n > 900) clearInterval(id); }, 60);
-    });
-    await page.waitForFunction(() => window.__crtWarpTier() === 'off', null, { timeout: 70_000, polling: 500 });
-    expect(await page.evaluate(() => window.__crtWarpTier())).toBe('off');
-    const order = ['full', 'lite', 'off'];
-    expect(seen.every((t, i) => i === 0 || order.indexOf(t) > order.indexOf(seen[i - 1])), `tiers only step down: ${seen}`).toBe(true);
-    expect(await filter(page)).toBe('none');
-    expect(await page.evaluate(() => sessionStorage.getItem('crt-tier')), 'remembered for the session').toBe('off');
+    const look = () => page.evaluate(() => [__crtWarpTier(), getComputedStyle(document.documentElement).filter, document.querySelectorAll('svg filter feDisplacementMap').length].join(' '));
+    const start = await look();
+    expect(start, 'a desktop has a curve').toMatch(/^(full|lite) .*crt-warp/);
+    // every frame burns 60 ms while the visitor goes through all the case studies and on to the end
+    await page.evaluate(() => { (function burn() { requestAnimationFrame(() => { const t = performance.now(); while (performance.now() - t < 60); burn(); }); })(); });
+    for (const id of ['hero-case', 'case-2', 'case-3', 'cases-end', 'articles-block', 'bottom', 'case-2']) {
+      await page.evaluate(i => __scrollFeel.goTo(i), id);
+      await page.waitForFunction(() => !__scrollFeel.state().moving, null, { timeout: 30_000 });
+      expect(await look(), `the curve at ${id}`).toBe(start);
+    }
+    await page.reload(); await ready(page); await page.waitForTimeout(800);
+    expect(await look(), 'the curve after a reload').toBe(start);
   });
 
   test('touch screens start on off (the glass layer supplies the curve)', async ({ browser, baseURL }) => {

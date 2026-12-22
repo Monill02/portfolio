@@ -8,11 +8,12 @@
    TUNING: set to true for a small panel (bottom centre) with a slider to adjust the curve live; the value is
    remembered in that browser while tuning. Off: the curve is CFG.curve for everyone.
    OUTLINE: the picture ends in a clean curved edge with rounded corners; beyond it the screen is pitch black.
-   QUALITY GOVERNOR: this filter is the most expensive effect on the page (the browser re-filters the whole viewport
-   on every scroll frame), so it watches its own smoothness while the visitor scrolls and steps down when the page
-   stutters: full (4 taps) -> lite (2 taps) -> off (the glass layer's own curve takes over, crt-glass.js). Touch
-   screens start on off. A step down is remembered for the browser session, never up, so it can't flap.
-   Force a tier for testing/debugging with ?fx=full | lite | off (the governor is then disabled). */
+   QUALITY: this filter is the most expensive effect on the page (the browser re-filters the whole viewport on every
+   scroll frame), so weaker machines get it at half quality: lite (2 taps) instead of full (4). The choice is made ONCE,
+   here, from what the machine is, before the page shows, and never changes during a visit: a curve that switches itself
+   off halfway down the page is far more noticeable than a slightly softer one. Every desktop has a curve. Touch screens
+   use off: the glass layer's own curve (crt-glass.js) does the job there.
+   Compare the three with ?fx=full | lite | off. */
 (() => {
   if (window.__crtWarp) return; window.__crtWarp = true;
   const TUNING = false;   // the tuning slider; the curve was chosen at 0.035
@@ -24,24 +25,23 @@
     // The offsets form a rook pattern: each axis gets four distinct quarter-pixel positions, so every line bends
     // continuously through each pixel step, like an analog picture.
     tiers: { full: [[-0.375, -0.125], [-0.125, 0.375], [0.125, -0.375], [0.375, 0.125]],
-             lite: [[-0.25, 0.125], [0.25, -0.125]], off: [] },
-    // governor: a rolling window of scroll frames; too many slow ones steps the tier down
-    gov: { window: 48, slowMs: 26, slowShare: 0.4,          // sustained: 40% of the last 48 scroll frames over 26 ms
-           fastWindow: 10, fastMs: 90, fastShare: 0.7,       // emergency: 70% of the last 10 frames over 90 ms
-           idleMs: 600, hiddenGapMs: 2000,                    // scrolling counts as stopped after 600 ms; a longer gap is a hidden tab
-           skipAfterChange: 8, skipAtBurstStart: 3 } };
+             lite: [[-0.25, 0.125], [0.25, -0.125]], off: [] } };
   const root = document.documentElement;
-  const ORDER = ['full', 'lite', 'off'];
-  let tier = 'full', forced = false;
-  try {
+  // a machine without a real graphics chip, or with very few cores / little memory, gets the lighter version
+  function weak() {
+    if ((navigator.hardwareConcurrency || 8) <= 4 || (navigator.deviceMemory || 8) <= 4) return true;
+    try {
+      const gl = document.createElement('canvas').getContext('webgl'); if (!gl) return true;
+      const inf = gl.getExtension('WEBGL_debug_renderer_info'), name = String(gl.getParameter(inf ? inf.UNMASKED_RENDERER_WEBGL : gl.RENDERER));
+      const lose = gl.getExtension('WEBGL_lose_context'); if (lose) lose.loseContext();
+      return /swiftshader|llvmpipe|softpipe|software|basic render/i.test(name);
+    } catch (e) { return false; }
+  }
+  const tier = (() => {
     const q = new URLSearchParams(location.search).get('fx');
-    if (ORDER.includes(q)) { tier = q; forced = true; }
-    else {
-      const saved = sessionStorage.getItem('crt-tier');
-      if (ORDER.includes(saved)) tier = saved;
-      if (matchMedia('(pointer: coarse)').matches && tier === 'full') tier = 'off';
-    }
-  } catch (e) {}
+    if (Object.keys(CFG.tiers).includes(q)) return q;
+    return matchMedia('(pointer: coarse)').matches ? 'off' : weak() ? 'lite' : 'full';
+  })();
   const taps = () => CFG.tiers[tier];
   window.__crtWarpTier = () => tier;
   const NS = 'http://www.w3.org/2000/svg';
@@ -144,44 +144,6 @@
   let raf = 0;
   const onScroll = () => { if (!raf) raf = requestAnimationFrame(() => { raf = 0; if (on) place(); }); };
 
-  // ---- quality governor ----
-  function setTier(next) {
-    if (next === tier || !ORDER.includes(next)) return;
-    tier = next;
-    if (svg) { svg.remove(); svg = null; }
-    on = false; root.style.filter = '';
-    if (tier !== 'off') { build(); field(); }
-    try { sessionStorage.setItem('crt-tier', tier); } catch (e) {}
-    apply();
-    dispatchEvent(new CustomEvent('crt:tier', { detail: { tier } }));
-  }
-  function governor() {
-    const G = CFG.gov, frames = [];
-    let burst = 0, skip = 0, raf = 0, lastT = 0, lastScroll = 0;
-    const tick = now => {
-      raf = 0;
-      if (now - lastScroll > G.idleMs) { lastT = 0; return; }   // scrolling stopped: stop sampling
-      raf = requestAnimationFrame(tick);
-      const dt = lastT ? now - lastT : 0; lastT = now;
-      if (!dt || dt > G.hiddenGapMs || document.hidden || root.classList.contains('ce-on')) return;   // hidden tab / entrance showing
-      if (burst++ < G.skipAtBurstStart) return;                 // the first frames of a scroll are not representative
-      if (skip > 0) { skip--; return; }
-      frames.push(dt); if (frames.length > G.window) frames.shift();
-      const share = (n, ms) => frames.length < n ? 0 : frames.slice(-n).filter(d => d > ms).length / n;
-      if (share(G.window, G.slowMs) >= G.slowShare || share(G.fastWindow, G.fastMs) >= G.fastShare) {
-        const next = ORDER[ORDER.indexOf(tier) + 1];
-        frames.length = 0; skip = G.skipAfterChange;
-        if (next) { setTier(next); if (next === 'off') return; }
-      }
-    };
-    addEventListener('scroll', () => {
-      const now = performance.now();
-      if (now - lastScroll > G.idleMs) { burst = 0; lastT = 0; }
-      lastScroll = now;
-      if (!raf && tier !== 'off') raf = requestAnimationFrame(tick);
-    }, { passive: true });
-  }
-
   function panel() {
     if (!TUNING) return;
     try { if (sessionStorage.getItem('crt-tune-hidden') === '1') return; } catch (e) {}
@@ -206,12 +168,10 @@
     if (tier !== 'off') { build(); field(); }
     apply(); panel();
     addEventListener('scroll', onScroll, { passive: true });
-    if (!forced && tier !== 'off') governor();
     // Rebuilding the displacement fields re-encodes several images, so a burst of resize events (dragging a window edge, a
     // phone's address bar sliding in and out while scrolling) is collapsed into one rebuild shortly after the last one.
     let rz = 0;
     addEventListener('resize', () => { clearTimeout(rz); rz = setTimeout(() => { rz = 0; field(); apply(); }, 150); });
-    window.__crtWarpTierSet = setTier;
     // off while the 3D computer is showing; on as the page tunes in
     new MutationObserver(apply).observe(root, { attributes: true, attributeFilter: ['class'] });
     window.__crtWarpSet = v => { k = v; window.__crtWarpK = v; field(); apply(); };

@@ -56,7 +56,7 @@ test('main-thread work stays inside budget (idle and while scrolling)', async ({
 });
 
 test('a tier forced with ?fx= is never changed by scrolling', async ({ page }) => {
-  await page.goto('/?fx=off');           // forced: governor disabled, tier must stay put
+  await page.goto('/?fx=off');           // forced: must stay put
   await ready(page);
   await wheelTo(page, 1800, { step: 120, gap: 20 });
   expect(await page.evaluate(() => window.__crtWarpTier())).toBe('off');

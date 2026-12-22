@@ -1,11 +1,18 @@
 # Portfolio — update for Claude Code
 
-## Latest: Sharp Work Map logos
+## Latest: Curve that stays, one scrolling rule, one list of positions
+- crt-warp.js: the curve's quality (full / lite) is chosen once, before the page shows, and never changes during a visit. It used to lower itself while scrolling and end up switched off around the case studies. Every desktop now has a curve; touch screens still use the glass layer's.
+- scroll-feel.js, rewritten around one rule: one swipe never passes a stop, and the next swipe always leaves it. Settings: `speed`, `smoothMs`, `settleMs`. Gone: hold, press, hard / soft stops, lead caps.
+- Positions: every stop is also where links land. Nav labels and case-study squares call `__scrollFeel.goTo(id)`; nothing else on the page scrolls it. Work used to land on an empty frame, Map about a screen past its stop. New stop: Testimonials.
+- Scroll workbench (?tune=1): three sliders, and the curve stays on so you tune what visitors get. Settings saved by the first workbench are not carried over.
+- Tests: scroll-rule.spec.js checks the rule against hundreds of invented swipes without a browser; others fail if the curve changes during a visit or a link misses its stop.
+
+## Previous: Sharp Work Map logos
 - All nine Work Map logos are now your vector SVGs (`assets/logos/*.svg`). PAC, OmniSynk and IndiaBonds were ~220 px PNGs stretched to 106-108 px, which is what looked blurry; they now take the same crisp path as the others (120 px box, glow, no soft edge mask).
 - Optimised: the embedded bitmaps inside the OmniSynk and PAC SVGs were downscaled to ~2.5x their display size and re-encoded (OmniSynk 13.7 KB -> 6.9 KB, PAC 18.5 KB -> 8.9 KB); the opaque black plates in IndiaBonds and PayTM were removed (invisible under the blend mode, but they would have glowed as a square). The old PNGs and the logo metadata blobs are gone: logos folder 512 KB -> ~80 KB.
 - IndiaBonds' own embedded bitmap is only 232 px wide in the file you supplied, so it is the softest of the nine on large/retina screens; a bigger export or a true vector would fix that.
 
-## Latest: Scroll workbench + one list of sticky stops
+## Previous: Scroll workbench + one list of sticky stops
 - **Workbench: open the page with `?tune=1`** (`?tune=0` leaves it; remembered for the browser session; visitors never get it, the file isn't even requested). Left panel: a slider for every scroll parameter (wheel speed, lead caps, smoothing, stop hold, stop press, soft multipliers, line/arrow px), switches for custom scrolling and sticky stops (turn them off to compare against native scrolling), a CRT-warp switch (the warp bends the panel itself), a row per stop, a live readout (position, target, hold / press progress, next stop up and down, event log) and the config JSON. Right edge: a map of the whole page with every stop as a tick and the viewport as a box (click to jump). Backtick (`` ` ``) hides/shows it all.
 - **Stops are one list now** (`window.__detents` -> `__scrollFeel.collect()`): each has an `id`, a `label`, a position and a strength. Built-in (on): `hero-cards`, `hero-map`, `hero-case`, `case-2`, `case-3`, `cases-end`, `articles-block` (same positions and behaviour as before). In tuning mode there are also candidates, off until ticked: where each nav link lands (`nav-map`, `nav-work`, `nav-articles`, `nav-testimonials`). Per stop in the panel: on/off, **hard / soft** (soft scales the hold and press by `softHold` / `softPress`) and an **offset in px** that moves it.
 - **Saving a tune:** values persist in that browser while tuning. "Copy config" gives JSON (`{ cfg, stops }`) to paste back; "Copy share link" gives a URL (`?tune=1&scroll=...`) that applies the same settings anywhere; "Apply JSON" loads edited JSON. To make a tune the site default, put the numbers into `DEFAULTS` in `scroll-feel.js` (and a stop's `strength` where the component registers it).
@@ -45,7 +52,7 @@ git push origin main
 
 Do NOT open index.html via file:// — fonts need a server. Preview with `npx serve .` → http://localhost:3000
 
-## Latest: Morph, type system, label + square fixes
+## Previous: Morph, type system, label + square fixes
 Applied as a patch on top of the optimized repo. Do NOT replace the repo contents with a design export for this one: it would undo the performance work.
 - Middle screen, section 1 → 2: the figure's pixels let go, swim and settle as the letters of the bio (glyph-figure.js, `MORPH` holds the settings). Replaces the typed strand (`drawThread`, `[data-thread]` canvas), which is gone.
 - Bio is sentence case and vertically centred. No cursor effect.

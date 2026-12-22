@@ -33,7 +33,6 @@
     hoverMs: 220, hoverStagger: 26, revealSteps: 6,
     tau: 85,                              // ms: how quickly the fill follows (frame-rate independent)
     step: 1,                              // fill moves in whole pixels
-    goMs: [650, 1500],                    // click: scroll + fill duration range (grows with the distance)
     heldMs: 140,
   };
   const root = document.documentElement;
@@ -91,25 +90,15 @@
     const r = wrap.getBoundingClientRect();
     return ptr.x >= r.left && ptr.x <= r.right && ptr.y >= r.top - 2 && ptr.y <= r.bottom + 2;
   }
-  // a scroll the user drives releases the click (and stops a click's travel) and lets "Hi...!" return
-  const userInput = () => { clickLock = false; clicked = -1; go = null; wheelAt = performance.now(); };
+  // a scroll the user drives releases the click and lets "Hi...!" return. While a clicked link is still travelling only the
+  // scroll engine can say so ('cancel'): momentum left over from before the click is not the user scrolling.
+  const release = () => { clickLock = false; clicked = -1; go = null; };
+  const userInput = () => { wheelAt = performance.now(); if (!(SF && SF.state().going)) release(); };
   ['wheel', 'touchmove', 'keydown'].forEach(ev => addEventListener(ev, userInput, { passive: true }));
 
-  /* ---- click travel: page and fill on one ease-in-out curve ---- */
-  const easeIO = t => t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2;
-  window.__navScrollTo = y1 => {
-    const y0 = scrollY, d = Math.abs(y1 - y0), vh = innerHeight || 800;
-    const dur = rm ? 0 : Math.max(CFG.goMs[0], Math.min(CFG.goMs[1], CFG.goMs[0] + 320 * Math.log2(1 + d / vh)));
-    go = { y0, y1, t0: performance.now(), dur, f0: fe };
-    if (!dur) { window.scrollTo(0, y1); go = null; }
-  };
-  function travel(now) {
-    if (!go) return 1;
-    const t = go.dur ? Math.min(1, (now - go.t0) / go.dur) : 1, e = easeIO(t);
-    window.scrollTo({ top: go.y0 + (go.y1 - go.y0) * e, behavior: 'instant' });
-    if (t >= 1) go = null;
-    return e;
-  }
+  /* ---- click travel: scroll-feel.js moves the page (goTo); the fill rides the same ease-in-out ---- */
+  const SF = window.__scrollFeel;
+  if (SF) SF.on(type => { if (type === 'go') go = { f0: fe }; else if (type === 'arrive') go = null; else if (type === 'cancel') release(); });
 
   /* ---- where each section starts on the page (read fresh every frame: the page grows as its parts load) ---- */
   function sections() {
@@ -269,7 +258,7 @@
     // keyboard focus opens the labels like hover; the focus a mouse click leaves behind does not
     const kb = focusIn && document.activeElement && wrap.contains(document.activeElement) && (() => { try { return document.activeElement.matches(':focus-visible'); } catch (e) { return false; } })();
     hovering = phase === 'live' && (overBar() || kb);
-    const travelE = travel(now);
+    const travelE = go ? SF.progress(now) : 1;
     const col = collapsed(), s = sections(), g = geometry(wr);
     const pos = at(scrollY, s);
     if (phase === 'live') {

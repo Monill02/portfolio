@@ -706,26 +706,26 @@ const END_ANCHOR = 0.7, SKIP_INTRO_Y = 24;
 // grow: from that point the outline opens out (horizontal, then vertical) to the case-study card, which then forms on its own.
 const TL = { close: 0.15, dissolve: [0.5, 1.7], sprout: [1.8, 2.9], pull: [3.0, 3.8], shut: [3.85, 4.35], grow: [4.35, 5.0], end: 5.05 }, CLOSE_DELAY = 220, DISSOLVE_DELAY = 320;
 const NAV_SHOW_DELAY = 700;
-// Nav: the active item (section in view, or last clicked) gets the grey grain fill.
+// Nav: the active item (section in view, or last clicked) gets the grey grain fill. stop: the position (see __detents below) the link goes to.
 const NAV = [
-  { id: 'stats', label: 'Stats', flex: '1 1 0', desk: true },
-  { id: 'map', label: 'Map', flex: '1 1 0', desk: true },
-  { id: 'work', label: 'Work', flex: '139 1 0' },
-  { id: 'articles', label: 'Articles', flex: '162 1 0' },
-  { id: 'testimonials', label: 'Testi-Monils', flex: '213 1 0' },
-  { id: 'contact', label: 'Contact', flex: '162 1 0' }
+  { id: 'stats', label: 'Stats', flex: '1 1 0', desk: true, stop: 'top' },
+  { id: 'map', label: 'Map', flex: '1 1 0', desk: true, stop: 'hero-map' },
+  { id: 'work', label: 'Work', flex: '139 1 0', stop: 'hero-case' },
+  { id: 'articles', label: 'Articles', flex: '162 1 0', stop: 'articles-block' },
+  { id: 'testimonials', label: 'Testi-Monils', flex: '213 1 0', stop: 'testimonials' },
+  { id: 'contact', label: 'Contact', flex: '162 1 0', stop: 'bottom' }
 ];
 // Where each nav section starts, as the scrollY at which it counts as reached (top passes 40% of the viewport, like spyNav).
-// Stats is the hero (page top). Map: on desktop the Work Map grows inside the pinned hero, from TL.sprout[0]; elsewhere it is its own section.
-window.__navY = (id, forGo) => {
+// Stats is the hero (page top). Map: on desktop the Work Map forms inside the pinned hero and is complete at TL.dissolve[1]; elsewhere it is its own section.
+window.__navY = id => {
   const vh = window.innerHeight, nav = document.querySelector('[data-role="nav"]'), navH = nav ? nav.offsetHeight : 0;
   if (id === 'stats') return 0;
   if (id === 'map') {
     const own = Array.from(document.querySelectorAll('section[data-screen-label="Work Map"]')).find(el => !el.closest('[data-role="hero-pin"]') && el.offsetParent);
-    if (own) return own.getBoundingClientRect().top + window.scrollY - vh * (forGo ? 0 : 0.4);
+    if (own) return own.getBoundingClientRect().top + window.scrollY - vh * 0.4;
     const pin = document.querySelector('[data-role="hero-pin"]'); if (!pin) return null;
     const pinVh = (window.HUDMotion && window.HUDMotion.CONFIG.hero.pinVh) || 1;
-    return pin.getBoundingClientRect().top + window.scrollY - navH + vh * (pinVh + (forGo ? TL.sprout[1] : TL.sprout[0]));
+    return pin.getBoundingClientRect().top + window.scrollY - navH + vh * (pinVh + TL.dissolve[1]);
   }
   const el = document.getElementById(id); if (!el) return null;
   return el.getBoundingClientRect().top + window.scrollY - vh * 0.4;
@@ -769,6 +769,8 @@ class Component extends DCLogic {
     const rb = this.$('[data-role="col-right"]'); if (rb) G.colRightTop = rb.getBoundingClientRect().top - fitTopNow;
     const wm = this.$('[data-workmap]'); if (wm) { const wr = wm.getBoundingClientRect(); G.wm = { top: wr.top + sy, h: wr.height }; }
     const tkEl = document.querySelector('[data-screen-label="Articles + Testimonials"]'); if (tkEl) G.tkTop = tkEl.getBoundingClientRect().top + sy;
+    const tsEl = document.getElementById('testimonials'); if (tsEl) { const b = tsEl.getBoundingClientRect(); G.tsTop = b.top + sy; G.tsH = b.height; }
+    G.docH = document.documentElement.scrollHeight;
     G.nav = NAV.map(n => { const el = document.getElementById(n.id); return el ? el.getBoundingClientRect().top + sy : null; });
     // stacked layout: Work Map nodes sit in normal flow, so their document positions are static
     if (this.layout && this.layout.narrow && this.wmNodes) { G.wmTops = new Map(); this.wmNodes.forEach(n => { if (n.isConnected) G.wmTops.set(n, n.getBoundingClientRect().top + sy); }); }
@@ -861,38 +863,22 @@ class Component extends DCLogic {
       this.bootPending = true;
     };
     window.addEventListener('computer:release', this.onRelease);
-    // sticky stops (see scroll-feel.js): each section rests once it has fully played
+    // The page's positions (see scroll-feel.js): where a swipe stops and where links land. The case studies add theirs.
     (window.__detents = window.__detents || {}).hero = () => {
-      const L = this.layout || {}, vh = window.innerHeight, C = this.H && this.H.CONFIG.hero, out = [];
-      if (C && !L.narrow) {
-        const pin = this.$('[data-role="hero-pin"]');
-        if (pin) {
-          // cached pin offset (this runs on every wheel event; a layout read here forced a reflow per event)
-          const base = (this.G ? this.G.pinTop : pin.getBoundingClientRect().top + window.scrollY) - this.state.navH + vh * C.pinVh;
-          [['hero-cards', 'Hero: cards closed', TL.close - 0.06], ['hero-map', 'Hero: Work Map formed', TL.dissolve[1] + 0.08], ['hero-case', 'Hero: case card', TL.end + 0.02]]
-            .forEach(([id, label, x]) => out.push({ id, label, y: base + vh * x, strength: 'soft' }));
-        }
-      } else [['map-top', 'Work Map top', '[data-screen-label="Work Map"]'], ['work-top', 'Case studies top', '#work']].forEach(([id, label, sel]) => { const e = document.querySelector(sel); if (e) out.push({ id, label, y: e.getBoundingClientRect().top + window.scrollY - this.state.navH, strength: 'soft' }); });
-      const tk = document.querySelector('[data-screen-label="Articles + Testimonials"]');
-      if (tk) out.push({ id: 'articles-block', label: 'Articles + Testimonials', strength: 'soft', y: (this.G && this.G.tkTop !== undefined ? this.G.tkTop : tk.getBoundingClientRect().top + window.scrollY) - this.state.navH });
-      return out;
-    };
-    // Candidate stops for the scroll workbench: where each nav link lands. Off until switched on there, and only computed in
-    // tuning mode (they read layout), so visitors never pay for them.
-    window.__detents.sections = () => {
-      if (!(window.__scrollFeel && window.__scrollFeel.tuning)) return [];
-      const top = this.state.navH || 0, vh = window.innerHeight, max = document.documentElement.scrollHeight - vh, out = [];
-      NAV.forEach(n => {
-        if (n.id === 'stats' || n.id === 'contact') return;
-        let y = null;
-        if (n.id === 'map') y = window.__navY('map', true);
-        else {
-          const el = document.getElementById(n.id); if (!el) return;
-          const b = el.getBoundingClientRect(), avail = vh - top;
-          y = window.scrollY + b.top - top - ((n.id === 'articles' || n.id === 'testimonials') ? Math.max(0, (avail - b.height) / 2) : 0);
-        }
-        if (y != null) out.push({ id: 'nav-' + n.id, label: 'Nav: ' + n.label, y: Math.max(0, Math.min(max, y)), strength: 'soft', candidate: true });
-      });
+      const L = this.layout || {}, vh = window.innerHeight, top = this.state.navH, C = this.H && this.H.CONFIG.hero, G = this.G || {};
+      const topOf = sel => { const e = document.querySelector(sel); return e ? e.getBoundingClientRect().top + window.scrollY : NaN; };
+      const out = [{ id: 'top', label: 'Page top', link: true, y: 0 }, { id: 'bottom', label: 'Page end', link: true, y: () => document.documentElement.scrollHeight - vh }];
+      const pin = C && !L.narrow && this.$('[data-role="hero-pin"]');
+      if (pin) {
+        // cached offsets (stops are read on every wheel event; a layout read here would force a reflow each time)
+        const base = (this.G ? G.pinTop : topOf('[data-role="hero-pin"]')) - top + vh * C.pinVh;
+        out.push({ id: 'hero-cards', label: 'Hero: cards closed', y: base + vh * (TL.close - 0.06) },
+          { id: 'hero-map', label: 'Hero: Work Map formed', y: base + vh * (TL.dissolve[1] + 0.08) },
+          { id: 'hero-case', label: 'Case 1 in place', y: base + vh * (TL.end + 0.02) });
+      } else if (L.narrow) out.push({ id: 'hero-map', label: 'Work Map top', y: topOf('[data-screen-label="Work Map"]') - top }, { id: 'hero-case', label: 'Case studies top', y: topOf('#work') - top });
+      // the two rows: Articles at the top of the screen with Testimonials coming in below, then Testimonials centred
+      out.push({ id: 'articles-block', label: 'Articles', y: (G.tkTop !== undefined ? G.tkTop : topOf('[data-screen-label="Articles + Testimonials"]')) - top });
+      if (G.tsTop !== undefined) out.push({ id: 'testimonials', label: 'Testimonials', y: G.tsTop - top - Math.max(0, (vh - top - G.tsH) / 2) });
       return out;
     };
     this.measureNav();
@@ -1186,6 +1172,8 @@ class Component extends DCLogic {
       if (n.desk) { const ny = window.__navY(n.id); if (ny != null && (this.sy ?? window.scrollY) >= ny - 1) act = i; return; }
       const t = G && G.nav[i]; if (t !== null && t !== undefined ? t - this.sy < y : (document.getElementById(n.id) && document.getElementById(n.id).getBoundingClientRect().top < y)) act = i;
     });
+    // the footer can't reach the 40% line: the end of the page counts as Contact (same rule as nav-motion.js)
+    if (G && G.docH && (this.sy ?? window.scrollY) >= G.docH - (this.ih || window.innerHeight) * 1.2) act = NAV.length - 1;
     if (act !== this.state.navActive) this.setState({ navActive: act });
   }
   setMenu(v) { document.documentElement.style.overflow = v ? 'hidden' : ''; this.setState({ menuOpen: v }); }
@@ -1204,19 +1192,7 @@ class Component extends DCLogic {
         go: (e) => {
           if (e) e.preventDefault();
           this.userInputAt = -1e9; this.setState({ navActive: i });
-          // where each section lands: Stats at the top, Map where it has fully grown in, Articles / Testimonials
-          // centred under the nav, the rest with their top just under the nav
-          const top = this.state.navH || 0;
-          let y = null;
-          if (n.id === 'stats' || n.id === 'map') y = window.__navY(n.id, true);
-          else {
-            const el = document.getElementById(n.id); if (!el) return;
-            const b = el.getBoundingClientRect(), avail = window.innerHeight - top;
-            y = window.scrollY + b.top - top - ((n.id === 'articles' || n.id === 'testimonials') ? Math.max(0, (avail - b.height) / 2) : 0);
-          }
-          if (y == null) return;
-          y = Math.max(0, Math.min(document.documentElement.scrollHeight - window.innerHeight, y));
-          if (window.__navScrollTo) window.__navScrollTo(y); else window.scrollTo({ top: y, behavior: 'smooth' });
+          if (window.__scrollFeel) window.__scrollFeel.goTo(n.stop);
           if (history.replaceState) history.replaceState(null, '', '#' + n.id);
         },
         fg: i === ac ? '#1c1c1c' : '#ececec', bg: i === ac ? '#d9d9d9' : 'transparent', noise: i === ac,

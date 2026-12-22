@@ -1,22 +1,16 @@
 /* Scroll workbench — loaded by scroll-feel.js only when the page is opened with ?tune=1 (visitors never download it).
-   Left: a panel with a slider for every scroll parameter, a row for every sticky stop (on/off, hard/soft, offset in px) and a
-   live readout. Right edge: a map of the whole page with the stops on it and the viewport as a box (click it to jump).
+   Left: the three scroll settings, a row for every stop (on/off, offset in px) and a live readout. Right edge: a map of the
+   whole page with the stops on it and the viewport as a box (click it to jump).
    Press ` (backtick) to hide / show everything, e.g. to feel the page without the panel in the way.
-   Everything is remembered in this browser while tuning; "Copy config" gives the JSON to paste back into the code. */
+   Everything is remembered in this browser while tuning; "Copy config" gives the JSON to paste back into the code.
+   The page is exactly what visitors get, curve included. */
 (() => {
   const SF = window.__scrollFeel; if (!SF || window.__scrollTune) return; window.__scrollTune = true;
-  const KEY = 'scroll-tune', D = SF.DEFAULTS, CFG = SF.cfg;
+  const KEY = 'scroll-tune-2', D = SF.DEFAULTS, CFG = SF.cfg;
   const SLIDERS = [
-    ['speed', 'wheel speed', 0.1, 1.5, 0.05, 'share of the wheel delta that moves the page'],
-    ['maxLead', 'wheel lead cap', 0.05, 1.5, 0.01, 'how far (x screen) the target may run ahead of the page'],
-    ['keyLead', 'key lead cap', 0.1, 1.5, 0.05, 'same, for keyboard steps'],
-    ['smoothMs', 'smoothing ms', 0, 500, 5, 'easing time constant; 0 = no smoothing'],
-    ['holdMs', 'stop hold ms', 0, 1500, 10, 'minimum stay on a hard stop'],
-    ['press', 'stop press', 0, 1.5, 0.05, 'fresh input (x screen) needed to leave, after the hold'],
-    ['softHold', 'soft: hold x', 0, 1, 0.05, 'a soft stop uses holdMs x this'],
-    ['softPress', 'soft: press x', 0, 1, 0.05, 'a soft stop uses press x this'],
-    ['line', 'line px', 10, 80, 1, 'px per line for mice that report lines'],
-    ['arrow', 'arrow key px', 20, 200, 5, 'px per arrow-key step'],
+    ['speed', 'speed', 0.2, 1.5, 0.05, 'how far the page moves for a given swipe'],
+    ['smoothMs', 'smoothness', 0, 400, 10, 'how softly the page follows your fingers; 0 = stiff'],
+    ['settleMs', 'settle', 0, 1000, 20, 'how long a stop holds while you keep scrolling without a pause'],
   ];
   const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 
@@ -40,22 +34,21 @@
 #st-panel .sl{display:grid;grid-template-columns:100px 1fr 40px;gap:6px;align-items:center;margin:3px 0;}
 #st-panel .sl output{text-align:right;font-variant-numeric:tabular-nums;color:#fff;}
 #st-panel input[type=range]{width:100%;margin:0;accent-color:#df5227;}
-#st-panel .st{display:grid;grid-template-columns:16px 1fr 36px 58px 54px 26px;gap:5px;align-items:center;margin:3px 0;padding:2px 0;border-bottom:1px solid #262626;}
+#st-panel .st{display:grid;grid-template-columns:16px 1fr 36px 54px 26px;gap:5px;align-items:center;margin:3px 0;padding:2px 0;border-bottom:1px solid #262626;}
 #st-panel .st.off .n{color:#777;}
 #st-panel .st .n{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
 #st-panel .st .y{color:#9a9a9a;text-align:right;font-variant-numeric:tabular-nums;}
-#st-panel .st.cand .n{font-style:italic;}
 #st-panel select,#st-panel input[type=number],#st-panel textarea,#st-panel button{background:#1c1c1c;color:#ddd;border:1px solid #444;padding:2px 4px;min-width:0;}
 #st-panel button{cursor:pointer;padding:3px 8px;}
 #st-panel button:hover{border-color:#df5227;color:#fff;}
 #st-panel textarea{width:100%;height:96px;resize:vertical;margin:4px 0;font-size:10px;}
 #st-panel .row{display:flex;gap:6px;flex-wrap:wrap;}
 #st-panel pre{margin:0;white-space:pre-wrap;color:#cfcfcf;}
-#st-panel .bar{height:6px;background:#2a2a2a;margin:4px 0;}#st-panel .bar i{display:block;height:100%;width:0;background:#df5227;}
+
 #st-panel .hint{color:#777;font-size:10px;}
 #st-map{position:fixed;right:0;top:0;width:16px;height:100vh;z-index:449;background:rgba(10,10,10,.55);border-left:1px solid #333;cursor:pointer;}
 #st-map .tk{position:absolute;left:0;width:100%;height:2px;margin-top:-1px;background:#df5227;}
-#st-map .tk.soft{background:#e0b34a;}#st-map .tk.off{background:#555;opacity:.7;}#st-map .tk.hold{box-shadow:0 0 0 2px #fff;}
+#st-map .tk.off{background:#555;opacity:.7;}#st-map .tk.hold{box-shadow:0 0 0 2px #fff;}
 #st-map .vp{position:absolute;left:1px;right:1px;border:1px solid #fff;background:rgba(255,255,255,.1);pointer-events:none;}
 #st-map .tg{position:absolute;left:0;width:100%;height:1px;background:#4db6ff;pointer-events:none;}
 body.st-hidden #st-panel,body.st-hidden #st-map{display:none;}`;
@@ -67,13 +60,12 @@ body.st-hidden #st-panel,body.st-hidden #st-map{display:none;}`;
 <div class="b">
   <label class="t"><input type="checkbox" data-k="enabled"> custom scrolling <span class="hint">(off = native, to compare)</span></label>
   <label class="t"><input type="checkbox" data-k="stops"> sticky stops</label>
-  <label class="t" title="the CRT curve bends this panel too; switch it off to read and hit the controls easily"><span>CRT warp</span>
-    <select data-a="warp"><option>full</option><option>lite</option><option>off</option></select> <span class="hint">(the page's curve; off = easiest to read)</span></label>
+  <div class="hint">One swipe never passes a stop. The next swipe always leaves it.</div>
   <h4>Feel</h4>
   ${SLIDERS.map(([k, name, min, max, step, tip]) => `<div class="sl" title="${esc(tip)}"><span>${esc(name)}</span><input type="range" data-k="${k}" min="${min}" max="${max}" step="${step}"><output data-o="${k}"></output></div>`).join('')}
   <h4>Stops</h4><div id="st-rows"></div>
-  <div class="hint">✓ on · hard/soft strength · offset moves the stop (px) · ⏎ scrolls to it. Candidates are each nav link's landing point, off until ticked.</div>
-  <h4>Live</h4><pre id="st-live"></pre><div class="bar"><i id="st-bar"></i></div><pre id="st-log" class="hint"></pre>
+  <div class="hint">✓ on · offset moves the stop (px) · ⏎ goes to it. Links to a stop land where the stop is.</div>
+  <h4>Live</h4><pre id="st-live"></pre><pre id="st-log" class="hint"></pre>
   <h4>Config</h4>
   <textarea id="st-json" spellcheck="false"></textarea>
   <div class="row"><button data-a="copy">Copy config</button><button data-a="apply">Apply JSON</button><button data-a="share">Copy share link</button><button data-a="reset">Reset all</button></div>
@@ -98,29 +90,26 @@ body.st-hidden #st-panel,body.st-hidden #st-map{display:none;}`;
     if (k && el.type === 'range') { CFG[k] = +el.value; panel.querySelector(`[data-o="${k}"]`).textContent = fmt(k, CFG[k]); save(); }
     else if (el.dataset && el.dataset.sid) {
       const id = el.dataset.sid, ov = (SF.overrides.stops[id] = SF.overrides.stops[id] || {});
-      if (el.dataset.f === 'strength') ov.strength = el.value;
       if (el.dataset.f === 'offset') { const n = parseFloat(el.value); if (Number.isFinite(n) && n !== 0) ov.offset = n; else delete ov.offset; }
       tidy(id); save();
     }
   });
   panel.addEventListener('change', e => {
     const el = e.target, k = el.dataset && el.dataset.k;
-    if (el.dataset && el.dataset.a === 'warp') { if (window.__crtWarpTierSet) window.__crtWarpTierSet(el.value); return; }
     if (k && el.type === 'checkbox') { CFG[k] = el.checked; save(); }
     else if (el.dataset && el.dataset.sid && el.dataset.f === 'on') { const id = el.dataset.sid; (SF.overrides.stops[id] = SF.overrides.stops[id] || {}).on = el.checked; tidy(id); save(); }
   });
   // drop an override that says nothing (keeps the exported JSON short)
   function tidy(id) {
     const ov = SF.overrides.stops[id], s = SF.collect().find(x => x.id === id); if (!ov || !s) return;
-    if (ov.on !== undefined && ov.on === !s.candidate) delete ov.on;
-    if (ov.strength === s.baseStrength) delete ov.strength;   // same as what the stop declares: nothing to override
+    if (ov.on) delete ov.on;
     if (!Object.keys(ov).length) delete SF.overrides.stops[id];
   }
   panel.addEventListener('click', async e => {
     const a = e.target.closest('[data-a]'); if (!a) return;
     const act = a.dataset.a;
     if (act === 'toggle' || act === 'chev') { panel.classList.toggle('min'); try { sessionStorage.setItem('st-min', panel.classList.contains('min') ? '1' : '0'); } catch (x) {} }
-    else if (act === 'go') { scrollTo({ top: +a.dataset.y, behavior: 'instant' }); }
+    else if (act === 'go') { SF.goTo(a.dataset.go); }
     else if (act === 'copy') { const t = JSON.stringify(exportConf(true), null, 2); json.value = t; say((await copy(t)) ? 'Config copied.' : 'Copy failed: select the text and copy it.'); }
     else if (act === 'share') { const u = new URL(location.href); u.searchParams.set('tune', '1'); u.searchParams.set('scroll', JSON.stringify(exportConf(false))); say((await copy(u.href)) ? 'Share link copied.' : 'Copy failed.'); }
     else if (act === 'apply') { try { SF.apply(JSON.parse(json.value)); syncControls(); rowsKey = ''; save(); say('Applied.'); } catch (x) { say('Not valid JSON.'); } }
@@ -139,10 +128,9 @@ body.st-hidden #st-panel,body.st-hidden #st-map{display:none;}`;
     if (key !== rowsKey) {
       rowsKey = key; rowEls = new Map(); rows.innerHTML = '';
       list.forEach(s => {
-        const r = document.createElement('div'); r.className = 'st' + (s.candidate ? ' cand' : '');
+        const r = document.createElement('div'); r.className = 'st';
         r.innerHTML = `<input type="checkbox" data-sid="${esc(s.id)}" data-f="on" title="stop on / off"><span class="n" title="${esc(s.id)}">${esc(s.label)}</span><span class="y"></span>
-          <select data-sid="${esc(s.id)}" data-f="strength" title="hard: full hold · soft: lighter"><option>hard</option><option>soft</option></select>
-          <input type="number" step="10" data-sid="${esc(s.id)}" data-f="offset" title="offset in px (moves the stop)"><button data-a="go" title="scroll to this stop">⏎</button>`;
+          <input type="number" step="10" data-sid="${esc(s.id)}" data-f="offset" title="offset in px (moves the stop)"><button data-a="go" data-go="${esc(s.id)}" title="scroll to this stop">⏎</button>`;
         rows.appendChild(r); rowEls.set(s.id, r);
       });
     }
@@ -151,22 +139,20 @@ body.st-hidden #st-panel,body.st-hidden #st-map{display:none;}`;
       r.classList.toggle('off', !s.on);
       const cb = r.querySelector('[data-f="on"]'); if (document.activeElement !== cb) cb.checked = s.on;
       r.querySelector('.y').textContent = Math.round(s.y);
-      const sel = r.querySelector('select'); if (document.activeElement !== sel) sel.value = s.strength;
       const off = r.querySelector('[data-f="offset"]'); if (document.activeElement !== off) off.value = (SF.overrides.stops[s.id] || {}).offset || '';
-      r.querySelector('[data-a="go"]').dataset.y = Math.round(s.y);
     });
   }
 
   /* ---- live readout + map ---- */
-  const live = $('#st-live'), bar = $('#st-bar'), logEl = $('#st-log'), log = [];
+  const live = $('#st-live'), logEl = $('#st-log'), log = [];
   const clock = () => new Date().toTimeString().slice(3, 8) + '.' + String(Date.now() % 1000).padStart(3, '0');
-  SF.on((type, d) => { log.unshift(`${clock()} ${type.padEnd(7)} ${d.id} @${Math.round(d.y)}`); log.length = Math.min(log.length, 6); });
+  SF.on((type, d) => { if (d.y === undefined) return; log.unshift(`${clock()} ${type.padEnd(6)} ${d.id || ''} @${Math.round(d.y)}`); log.length = Math.min(log.length, 6); });
   let tkEls = new Map(), lastPaint = 0, lastY = -1, lastList = '';
   function paint(now) {
     requestAnimationFrame(paint);
     if (document.body.classList.contains('st-hidden') || now - lastPaint < 70) return; lastPaint = now;
-    const st = SF.state(), list = SF.collect(), H = document.documentElement.scrollHeight, vh = innerHeight;
-    const sig = list.map(s => s.id + Math.round(s.y) + s.on + s.strength).join();
+    const st = SF.state(), list = SF.collect().filter(s => !s.link), H = document.documentElement.scrollHeight, vh = innerHeight;
+    const sig = list.map(s => s.id + Math.round(s.y) + s.on).join();
     if (sig !== lastList) { lastList = sig; renderRows(list); }
     // map: ticks + viewport box + target
     const ids = new Set(list.map(s => s.id));
@@ -174,7 +160,7 @@ body.st-hidden #st-panel,body.st-hidden #st-map{display:none;}`;
     list.forEach(s => {
       let el = tkEls.get(s.id); if (!el) { el = document.createElement('div'); el.className = 'tk'; map.appendChild(el); tkEls.set(s.id, el); }
       el.style.top = (s.y / H * 100).toFixed(3) + '%'; el.title = `${s.label} @${Math.round(s.y)}`;
-      el.className = 'tk' + (!s.on ? ' off' : s.strength === 'soft' ? ' soft' : '') + (st.hold && st.hold.id === s.id ? ' hold' : '');
+      el.className = 'tk' + (!s.on ? ' off' : '') + (st.at === s.id ? ' hold' : '');
     });
     const vp = map.querySelector('.vp'), tg = map.querySelector('.tg');
     vp.style.top = (st.y / H * 100).toFixed(3) + '%'; vp.style.height = (vh / H * 100).toFixed(3) + '%';
@@ -184,19 +170,14 @@ body.st-hidden #st-panel,body.st-hidden #st-map{display:none;}`;
     const nxt = on.find(s => s.y > st.y + 1), prv = [...on].reverse().find(s => s.y < st.y - 1);
     let t = `y ${st.y.toFixed(0)} / ${st.maxY.toFixed(0)}   target ${st.target.toFixed(0)}   ${st.moving ? 'easing' : 'at rest'}\n`;
     if (!CFG.enabled) t += 'custom scrolling OFF (native)\n';
-    else if (st.hold) t += `HOLDING ${st.hold.id} (${st.hold.dir > 0 ? '↓' : '↑'}) ${st.hold.waitMs > 0 ? 'wait ' + Math.ceil(st.hold.waitMs) + 'ms' : 'press ' + Math.round(st.hold.p) + '/' + Math.round(st.hold.need) + 'px'}\n`;
-    else t += 'free\n';
+    else t += (st.going ? 'following a link' : st.at ? (st.moving ? 'heading for ' : 'at ') + st.at : 'between stops') + '\n';
     t += `↓ ${nxt ? nxt.id + ' @' + Math.round(nxt.y) + ' (+' + Math.round(nxt.y - st.y) + ')' : '—'}   ↑ ${prv ? prv.id + ' @' + Math.round(prv.y) + ' (' + Math.round(prv.y - st.y) + ')' : '—'}`;
     live.textContent = t;
-    bar.style.width = (st.hold && st.hold.waitMs <= 0 ? Math.min(100, st.hold.p / Math.max(1, st.hold.need) * 100) : 0) + '%';
     logEl.textContent = log.join('\n');
   }
   map.addEventListener('pointerdown', e => { const r = map.getBoundingClientRect(), H = document.documentElement.scrollHeight; scrollTo({ top: Math.max(0, (e.clientY - r.top) / r.height * H - innerHeight / 2), behavior: 'instant' }); });
   addEventListener('keydown', e => { if (e.key === '`' && !/INPUT|TEXTAREA|SELECT/.test((e.target || {}).tagName || '')) document.body.classList.toggle('st-hidden'); });
 
-  const warpSel = panel.querySelector('[data-a="warp"]');
-  const syncWarp = () => { if (window.__crtWarpTier && document.activeElement !== warpSel) warpSel.value = window.__crtWarpTier(); };
-  addEventListener('crt:tier', syncWarp); setTimeout(syncWarp, 600); setTimeout(syncWarp, 2500);
   syncControls(); refreshJson(); requestAnimationFrame(paint);
   window.__scrollTune = { exportConf, save };
 })();

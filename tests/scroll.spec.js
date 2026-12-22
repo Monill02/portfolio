@@ -1,56 +1,78 @@
-// Scroll feel: the stop registry, the workbench (?tune=1) and the stop behaviour itself.
-// The behaviour tests run with reduced motion so the page follows the scroll target immediately (no smoothing): the maths
-// of holds, presses and releases is then exact. Wheel input is dispatched in-page, one event per frame.
+// The page's positions (stops and link targets), the workbench (?tune=1), and scrolling on the real page.
+// The scrolling rule itself is checked in scroll-rule.spec.js, without a browser.
 const { test, expect, ready } = require('./fixtures');
 
-const BUILT_IN = ['hero-cards', 'hero-map', 'hero-case', 'case-2', 'case-3', 'cases-end', 'articles-block'];
-const CANDIDATES = ['nav-map', 'nav-work', 'nav-articles', 'nav-testimonials'];
+const STOPS = ['hero-cards', 'hero-map', 'hero-case', 'case-2', 'case-3', 'cases-end', 'articles-block', 'testimonials'];
+const AT = [981, 2502, 5463, 6156, 6831, 7425, 8376, 8670];   // 1440 x 900
 
 async function boot(page, qs = '') {
   await page.goto('/?fx=off' + qs);
   await ready(page);
   await page.waitForTimeout(800);
-  await page.evaluate(() => {
-    // n wheel events of dy raw px, one per frame (what a wheel or trackpad delivers); returns scrollY
-    window.__w = async (n, dy = 100) => { for (let i = 0; i < n; i++) { document.body.dispatchEvent(new WheelEvent('wheel', { deltaY: dy, cancelable: true, bubbles: true })); await new Promise(r => requestAnimationFrame(r)); } await new Promise(r => requestAnimationFrame(r)); return scrollY; };
-    window.__stops = () => __scrollFeel.collect().filter(s => s.on).map(s => ({ id: s.id, y: Math.round(s.y) }));
-  });
 }
-const ids = page => page.evaluate(() => __scrollFeel.collect().map(s => s.id));
+const settled = page => page.waitForFunction(() => !__scrollFeel.state().moving, null, { timeout: 20_000 });
+const posOf = (page, id) => page.evaluate(i => __scrollFeel.collect().find(s => s.id === i).y, id);
 
-test.describe('stop registry', () => {
-  test('every stop has an id, a label and a position; the built-in set is intact', async ({ page }) => {
+test.describe('positions', () => {
+  test('the stops: complete, in order, where they belong', async ({ page }) => {
     await boot(page);
-    const list = await page.evaluate(() => __scrollFeel.collect());
-    expect(list.map(s => s.id)).toEqual(BUILT_IN);
-    for (const s of list) { expect(s.label, s.id).toBeTruthy(); expect(Number.isFinite(s.y), s.id).toBe(true); expect(s.on, `${s.id} on by default`).toBe(true); expect(s.strength, `${s.id} strength`).toBe('soft'); }
-    const ys = list.map(s => Math.round(s.y));
-    [981, 2502, 5463, 6156, 6831, 7425, 8376].forEach((want, i) => expect(Math.abs(ys[i] - want), `${list[i].id} at ${ys[i]}, expected ~${want}`).toBeLessThanOrEqual(4));
+    const list = await page.evaluate(() => __scrollFeel.collect().filter(s => !s.link));
+    expect(list.map(s => s.id)).toEqual(STOPS);
+    list.forEach((s, i) => { expect(s.label, s.id).toBeTruthy(); expect(s.on, `${s.id} on`).toBe(true); expect(Math.abs(s.y - AT[i]), `${s.id} at ${s.y}, expected ~${AT[i]}`).toBeLessThanOrEqual(6); });
   });
-  test('candidate stops exist only in tuning mode', async ({ page }) => {
+
+  test('every nav link lands exactly on its stop, and the nav names the section it is in', async ({ page }) => {
+    test.setTimeout(120_000);
+    await boot(page); await page.waitForTimeout(4500);
+    for (const [nav, id] of [['map', 'hero-map'], ['work', 'hero-case'], ['articles', 'articles-block'], ['testimonials', 'testimonials'], ['contact', 'bottom'], ['stats', 'top']]) {
+      await page.locator(`[data-nv="item"][data-nv-id="${nav}"]`).click({ force: true });
+      await page.waitForFunction(() => __scrollFeel.state().going, null, { timeout: 5000 }); await settled(page);
+      expect(Math.abs(await page.evaluate(() => scrollY) - await posOf(page, id)), `${nav} -> ${id}`).toBeLessThanOrEqual(1);
+      // a scroll event makes the nav work out the section from the position alone: it must agree with the link
+      await page.evaluate(() => scrollBy(0, scrollY > 0 ? -1 : 1)); await page.waitForTimeout(400);
+      if (nav !== 'stats') expect(await page.evaluate(() => { const e = document.querySelector('[data-nv="item"][aria-current="page"]'); return e && e.getAttribute('data-nv-id'); }), `nav at ${id}`).toBe(nav);
+    }
+  });
+
+  test('every case-study square lands exactly on its stop and shows its case', async ({ page }) => {
     await boot(page);
-    expect(await ids(page)).not.toContain('nav-work');
-    await boot(page, '&tune=1');
-    expect(await ids(page)).toEqual(expect.arrayContaining([...BUILT_IN, ...CANDIDATES]));
-    const cands = await page.evaluate(() => __scrollFeel.collect().filter(s => s.candidate));
-    expect(cands.every(s => s.on === false), 'candidates start switched off').toBe(true);
+    await page.evaluate(() => scrollTo(0, __scrollFeel.collect().find(s => s.id === 'hero-case').y)); await page.waitForTimeout(1500);
+    for (const n of [3, 2, 1]) {
+      await page.locator(`#work [aria-label="Case study ${n}"]`).first().evaluate(e => e.click());
+      await settled(page);
+      expect(Math.abs(await page.evaluate(() => scrollY) - await posOf(page, n === 1 ? 'hero-case' : 'case-' + n)), `square ${n}`).toBeLessThanOrEqual(1);
+    }
+  });
+
+  test('only scroll-feel.js moves the page (one motion everywhere)', async () => {
+    const fs = require('fs'), path = require('path'), root = path.join(__dirname, '..');
+    for (const f of ['index.html', 'nav-motion.js', 'CaseStudies.dc.html', 'WorkMap.dc.html', 'Tickers.dc.html', 'Footer.dc.html', 'glyph-figure.js', 'hud-motion.js'])
+      expect(/scrollTo\(|scrollBy\(|scrollIntoView\(/.test(fs.readFileSync(path.join(root, f), 'utf8')), `${f} scrolls the page by itself`).toBe(false);
   });
 });
 
-test.describe('shipped feel', () => {
-  test('the tuned config is what visitors get', async ({ page }) => {
-    await page.goto('/?fx=off&tune=0');
+test.describe('scrolling the real page', () => {
+  test('a hard wheel burst ends on the next stop, the next one leaves it', async ({ page }) => {
     await boot(page);
-    const got = await page.evaluate(() => ({ cfg: { ...SCROLL_FEEL }, strengths: Object.fromEntries(__scrollFeel.collect().map(s => [s.id, s.strength])), on: __scrollFeel.collect().filter(s => s.on).length }));
-    expect(got.cfg).toEqual({ enabled: true, stops: true, speed: 0.7, maxLead: 0.32, keyLead: 0.9, smoothMs: 230, holdMs: 270, press: 0.15, softHold: 0.15, softPress: 0.2, line: 40, arrow: 90 });
-    expect(Object.values(got.strengths).every(x => x === 'soft'), 'every stop is soft').toBe(true);
-    expect(got.on, 'the seven built-in stops are on').toBe(7);
+    const burst = async () => { await page.evaluate(async () => { for (let i = 0; i < 14; i++) { document.body.dispatchEvent(new WheelEvent('wheel', { deltaY: 200 * Math.pow(0.8, i), cancelable: true, bubbles: true })); await new Promise(r => setTimeout(r, 12)); } }); await settled(page); return page.evaluate(() => scrollY); };
+    await page.evaluate(() => scrollTo(0, __scrollFeel.collect().find(s => s.id === 'hero-case').y)); await page.waitForTimeout(600);
+    expect(Math.abs(await burst() - await posOf(page, 'case-2'))).toBeLessThanOrEqual(1);
+    await page.waitForTimeout(400);
+    expect(Math.abs(await burst() - await posOf(page, 'case-3'))).toBeLessThanOrEqual(1);
   });
-  test('candidate stops are soft too (but still off) in tuning mode', async ({ page }) => {
-    await boot(page, '&tune=1');
-    const c = await page.evaluate(() => __scrollFeel.collect().filter(s => s.candidate).map(s => [s.id, s.strength, s.on]));
-    expect(c.length).toBe(4);
-    for (const [id, strength, on] of c) { expect(strength, id).toBe('soft'); expect(on, id).toBe(false); }
+  test('native scrolling when switched off', async ({ page }) => {
+    await boot(page);
+    const taken = on => page.evaluate(en => { SCROLL_FEEL.enabled = en; const e = new WheelEvent('wheel', { deltaY: 100, cancelable: true, bubbles: true }); document.body.dispatchEvent(e); return e.defaultPrevented; }, on);
+    expect(await taken(true)).toBe(true); expect(await taken(false)).toBe(false);
+  });
+});
+
+test.describe('reduced motion', () => {
+  test.use({ reducedMotion: 'reduce' });
+  test('links and wheel move the page without gliding', async ({ page }) => {
+    await boot(page);
+    const y = await page.evaluate(() => { __scrollFeel.goTo('case-2'); return scrollY; });
+    expect(Math.abs(y - AT[3])).toBeLessThanOrEqual(6);
   });
 });
 
@@ -68,10 +90,9 @@ test.describe('workbench', () => {
     await boot(page, '&tune=1');
     await expect(page.locator('#st-panel')).toBeVisible();
     await expect(page.locator('#st-map')).toBeVisible();
-    await expect(page.locator('#st-rows .st')).toHaveCount(BUILT_IN.length + CANDIDATES.length);
-    expect(await page.locator('#st-rows .st:not(.cand) input[data-f="on"]:checked').count()).toBe(BUILT_IN.length);
-    expect(await page.locator('#st-rows .st.cand input[data-f="on"]:checked').count()).toBe(0);
-    expect(await page.locator('#st-map .tk').count()).toBe(BUILT_IN.length + CANDIDATES.length);
+    await expect(page.locator('#st-rows .st')).toHaveCount(STOPS.length);
+    expect(await page.locator('#st-rows .st input[data-f="on"]:checked').count()).toBe(STOPS.length);
+    expect(await page.locator('#st-map .tk').count()).toBe(STOPS.length);
     expect(page.problems).toEqual([]);
   });
 
@@ -86,33 +107,29 @@ test.describe('workbench', () => {
     expect(await page.locator('#st-panel').count()).toBe(0);
   });
 
-  test('stop on/off, strength and offset from the panel reach the engine; Reset restores the code defaults', async ({ page }) => {
+  test('stop on/off and offset from the panel reach the engine; Reset restores the code defaults', async ({ page }) => {
     await boot(page, '&tune=1');
     const row = id => page.locator(`#st-rows .st:has([data-sid="${id}"])`).first();
-    await row('nav-work').locator('[data-f="on"]').check();
-    await row('hero-map').locator('select').selectOption('soft');
+    await row('case-2').locator('[data-f="on"]').uncheck();
     await row('hero-cards').locator('[data-f="offset"]').fill('100');
     const s = await page.evaluate(() => Object.fromEntries(__scrollFeel.collect().map(x => [x.id, x])));
-    expect(s['nav-work'].on).toBe(true);
-    expect(s['hero-map'].strength).toBe('soft');
+    expect(s['case-2'].on).toBe(false);
     expect(s['hero-cards'].y - s['hero-cards'].baseY).toBe(100);
     await page.locator('#st-panel button[data-a="reset"]').click();
     const r = await page.evaluate(() => ({ o: __scrollFeel.overrides.stops, s: SCROLL_FEEL.speed }));
     expect(r.o).toEqual({}); expect(r.s).toBeCloseTo(await page.evaluate(() => __scrollFeel.DEFAULTS.speed));
   });
 
-  test('the CRT warp can be switched from the panel (it bends the panel itself)', async ({ page }) => {
-    await boot(page, '&tune=1');
-    await page.locator('#st-panel select[data-a="warp"]').selectOption('lite');
-    expect(await page.evaluate(() => __crtWarpTier())).toBe('lite');
-    await page.locator('#st-panel select[data-a="warp"]').selectOption('off');
-    expect(await page.evaluate(() => getComputedStyle(document.documentElement).filter)).toBe('none');
+  test('tuning shows the real page: same curve as a visitor gets', async ({ page }) => {
+    await page.goto('/?tune=1'); await ready(page); await page.waitForTimeout(800);
+    expect(await page.evaluate(() => getComputedStyle(document.documentElement).filter)).toContain('crt-warp');
+    expect(await page.locator('#st-panel input[type=range]').count(), 'three sliders').toBe(3);
   });
 
   test('config JSON: exported with every parameter, and applying edited JSON changes the engine', async ({ page }) => {
     await boot(page, '&tune=1');
     const conf = JSON.parse(await page.locator('#st-json').inputValue());
-    expect(Object.keys(conf.cfg).sort()).toEqual(['arrow', 'enabled', 'holdMs', 'keyLead', 'line', 'maxLead', 'press', 'smoothMs', 'softHold', 'softPress', 'speed', 'stops']);
+    expect(Object.keys(conf.cfg).sort()).toEqual(['enabled', 'settleMs', 'smoothMs', 'speed', 'stops']);
     conf.cfg.speed = 0.85; conf.stops = { 'hero-case': { on: false } };
     await page.locator('#st-json').fill(JSON.stringify(conf));
     await page.locator('#st-panel button[data-a="apply"]').click();
@@ -121,97 +138,10 @@ test.describe('workbench', () => {
   });
 
   test('a share link applies its settings (and bad input is ignored)', async ({ page }) => {
-    await boot(page, '&tune=1&scroll=' + encodeURIComponent(JSON.stringify({ cfg: { speed: 0.9, holdMs: 'x', bogus: 1 }, stops: { 'case-2': { strength: 'soft' } } })));
+    await boot(page, '&tune=1&scroll=' + encodeURIComponent(JSON.stringify({ cfg: { speed: 0.9, settleMs: 'x', holdMs: 270, bogus: 1 }, stops: { 'case-2': { strength: 'soft', offset: 30 } } })));
     expect(await page.evaluate(() => SCROLL_FEEL.speed)).toBeCloseTo(0.9);
-    expect(await page.evaluate(() => SCROLL_FEEL.holdMs === __scrollFeel.DEFAULTS.holdMs), 'a mistyped value is ignored').toBe(true);
-    expect(await page.evaluate(() => 'bogus' in SCROLL_FEEL)).toBe(false);
-    expect(await page.evaluate(() => __scrollFeel.collect().find(s => s.id === 'case-2').strength)).toBe('soft');
-  });
-});
-
-test.describe('stop behaviour', () => {
-  test.use({ reducedMotion: 'reduce' });
-  test.beforeEach(async ({ page }) => { await page.goto('/?fx=off&tune=0'); await boot(page); });
-
-  test('the page stops exactly on the first stop and stays there while the hold lasts', async ({ page }) => {
-    const first = (await page.evaluate(() => __stops()))[0].y;
-    await page.evaluate(() => { SCROLL_FEEL.holdMs = 600000; });
-    const y = await page.evaluate(() => __w(40));
-    expect(y).toBe(first);
-    expect((await page.evaluate(() => __scrollFeel.state())).hold.id).toBe('hero-cards');
-    expect(await page.evaluate(() => __w(20)), 'still there after 20 more wheel events').toBe(first);
-  });
-
-  test('after the hold, a hard stop needs `press` of fresh input to release; a soft stop needs less', async ({ page }) => {
-    const need = async strength => {
-      // arrive with a very long hold (so the approach itself can't release the stop), then drop the hold to 0 and count
-      await page.evaluate(s => { __scrollFeel.reset(); __scrollFeel.apply({ cfg: { holdMs: 600000 }, stops: { 'hero-cards': { strength: s } } }); scrollTo(0, 0); }, strength);
-      await page.waitForTimeout(200);
-      await page.evaluate(() => __w(40));                                            // arrive and hold
-      expect((await page.evaluate(() => __scrollFeel.state())).hold, `holding (${strength})`).toBeTruthy();
-      await page.evaluate(() => { SCROLL_FEEL.holdMs = 0; });
-      return page.evaluate(async () => { let n = 0; while (__scrollFeel.state().hold && n < 40) { await __w(1); n++; } return n; });
-    };
-    const hard = await need('hard'), soft = await need('soft');
-    // each wheel event moves 100 x speed px; leaving needs press x 900px (hard) or press x softPress x 900px (soft) of it
-    const c = await page.evaluate(() => ({ ...__scrollFeel.DEFAULTS, vh: innerHeight }));
-    const events = share => Math.ceil(c.press * share * c.vh / (100 * c.speed) - 1e-9);
-    expect(hard).toBe(events(1));
-    expect(soft).toBe(events(c.softPress));
-    expect(hard, 'a hard stop is stickier than a soft one').toBeGreaterThan(soft);
-  });
-
-  test('a stop is caught even when the page is a fraction of a pixel short of it (it used to slip by)', async ({ page }) => {
-    // put the first stop at a fractional position and the page ~0.9 px short of it (what a 70 px wheel step can land on)
-    const info = await page.evaluate(() => {
-      __scrollFeel.apply({ cfg: { holdMs: 600000 }, stops: { 'hero-cards': { offset: 20.3 } } });
-      const s = __scrollFeel.collect()[0]; scrollTo(0, Math.floor(s.y)); return { stop: s.y };
-    });
-    await page.waitForTimeout(200);
-    const gap = info.stop - await page.evaluate(() => scrollY);
-    expect(gap, `page is ${gap.toFixed(2)} px short of the stop`).toBeGreaterThan(0.51);
-    expect(gap).toBeLessThan(1);
-    await page.evaluate(() => __w(1));
-    expect((await page.evaluate(() => __scrollFeel.state())).hold, 'the stop caught the page').toBeTruthy();
-  });
-
-  test('a released stop is not caught again while the page is still sitting on it', async ({ page }) => {
-    await page.evaluate(() => { SCROLL_FEEL.holdMs = 600000; });
-    await page.evaluate(() => __w(40));                                            // arrive at the first stop
-    await page.evaluate(() => { SCROLL_FEEL.holdMs = 0; });
-    const holds = await page.evaluate(async () => { let n = 0; __scrollFeel.on(t => { if (t === 'hold') n++; }); await __w(3); return n; });
-    expect(holds, 'no second hold on the stop it just left').toBe(0);
-    expect(await page.evaluate(() => scrollY)).toBeGreaterThan((await page.evaluate(() => __scrollFeel.collect()[0].y)) + 50);
-  });
-
-  test('reversing direction escapes a stop at once', async ({ page }) => {
-    const first = (await page.evaluate(() => __stops()))[0].y;
-    await page.evaluate(() => { SCROLL_FEEL.holdMs = 600000; });
-    await page.evaluate(() => __w(40));
-    const y = await page.evaluate(() => __w(3, -100));
-    expect(y).toBeLessThan(first);
-    expect((await page.evaluate(() => __scrollFeel.state())).hold).toBeNull();
-  });
-
-  test('a switched-off stop is passed straight through; an offset moves where the page stops', async ({ page }) => {
-    await page.evaluate(() => __scrollFeel.apply({ stops: { 'hero-cards': { on: false } } }));
-    await page.evaluate(() => { SCROLL_FEEL.holdMs = 600000; });
-    const next = (await page.evaluate(() => __stops()))[0];     // the first stop that is still on
-    expect(next.id).toBe('hero-map');
-    expect(await page.evaluate(() => __w(70)), 'went past the first stop and is holding at the next').toBe(next.y);
-    await page.evaluate(() => { __scrollFeel.apply({ stops: { 'hero-cards': { offset: 120 } } }); scrollTo(0, 0); });
-    await page.waitForTimeout(200);
-    const first = (await page.evaluate(() => __stops()))[0];
-    expect(await page.evaluate(() => __w(40))).toBe(first.y);
-    expect(first.y - (await page.evaluate(() => __scrollFeel.collect()[0].baseY))).toBeCloseTo(120, 0);   // (__stops() rounds)
-  });
-
-  test('stops can be switched off as a whole, and custom scrolling can be left to the browser', async ({ page }) => {
-    await page.evaluate(() => { SCROLL_FEEL.stops = false; });
-    const first = (await page.evaluate(() => { __scrollFeel.cfg.holdMs = 600000; return __scrollFeel.collect()[0].y; }));
-    expect(await page.evaluate(() => __w(40)), 'no stop to hold on').toBeGreaterThan(first + 100);
-    const prevented = enabled => page.evaluate(en => { SCROLL_FEEL.enabled = en; const e = new WheelEvent('wheel', { deltaY: 100, cancelable: true, bubbles: true }); document.body.dispatchEvent(e); return e.defaultPrevented; }, enabled);
-    expect(await prevented(true), 'engine takes the wheel').toBe(true);
-    expect(await prevented(false), 'native scrolling when disabled').toBe(false);
+    expect(await page.evaluate(() => SCROLL_FEEL.settleMs === __scrollFeel.DEFAULTS.settleMs), 'a mistyped value is ignored').toBe(true);
+    expect(await page.evaluate(() => 'bogus' in SCROLL_FEEL || 'holdMs' in SCROLL_FEEL)).toBe(false);
+    expect(await page.evaluate(() => __scrollFeel.overrides.stops), 'settings of the first workbench are tolerated').toEqual({ 'case-2': { offset: 30 } });
   });
 });

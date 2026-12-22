@@ -26,7 +26,7 @@
     flicker: 0.012,
     fadeMs: 700,          // fades in as the page tunes in after the computer
     maxDpr: 1.5,          // render scale cap: scanlines and cells are 3 css px, so 1.5x keeps them smooth at a 44% cheaper fill than 2x
-    maxDprSlow: 1,        // when the warp governor has stepped down to 'off' (a weak or touch device)
+    maxDprSlow: 1,        // when the page warp is off (touch devices)
   };
   const rm = !!(window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches);
 
