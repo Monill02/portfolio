@@ -32,15 +32,15 @@
     },
     "testimonials": {
       "top": 7408,
-      "height": 464
+      "height": 461
     },
     "contact": {
-      "top": 7935,
-      "height": 1090
+      "top": 7933,
+      "height": 1087
     },
     "page": {
       "top": 0,
-      "height": 9025
+      "height": 9020
     }
   },
   "mobile": {
@@ -54,15 +54,15 @@
     },
     "testimonials": {
       "top": 7980,
-      "height": 341
+      "height": 338
     },
     "contact": {
-      "top": 8384,
-      "height": 960
+      "top": 8382,
+      "height": 957
     },
     "page": {
       "top": 0,
-      "height": 9345
+      "height": 9339
     }
   }
 }
