@@ -692,7 +692,7 @@ function tickInner(now) {
   U.uPower.value = reduceMotion ? 1 : clamp01((now - powerT0) / CFG.powerOnMs);
   const isHot = state === 'idle' && (hot || btnHot);
   entrance.classList.toggle('hot', isHot);
-  if (isHot && !wasHot && !reduceMotion) startScramble(now);
+  if (isHot && !wasHot) { if (!reduceMotion) startScramble(now); dispatchEvent(new CustomEvent('computer:hot')); }
   wasHot = isHot; stepScramble(now);
   hover += ((isHot ? 1 : 0) - hover) * (1 - Math.exp(-dt * 24)); U.uHover.value = hover;
   if (state === 'idle' && now - (S.clockAt || 0) > 5000) {

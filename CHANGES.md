@@ -1,5 +1,14 @@
 # Portfolio — update for Claude Code
 
+## Latest: Sound + Work Map logo timing fix
+- **Sound** (`sound.js`, new): the "Flight" set from HELIOS by Sun Chuánqí, MIT (`assets/sounds/`, keep `LICENSE.txt` with the files). A sound marks something clicking into place; nothing plays just because the page moves.
+  - Scroll detents as the nav fill passes a marker (`nav-motion.js`), nav hover and click, computer hover / dive / landing, figure ↔ bio, map logos landing, new case study, links and buttons.
+  - Silent: before the first click (browser rule), in fast scrolling, during a nav jump, on touch scrolling, inside `?ty-preview`.
+  - "Sound on / Sound off" beside "↺ Computer" and in the phone menu; remembered in `localStorage['pov2:sound']`.
+  - Loudness lives in `MIX` at the top of `sound.js`. Files load after the page is idle (~330 KB), and not at all when sound is off.
+- **Fix:** the Work Map label layer was counted as nine extra cards, so the logos landed at half speed. `stepWM` now takes only nodes that have a boot layer.
+- Tests: `tests/sound.spec.js`.
+
 ## Latest: Steady case-study window
 - CaseStudies.dc.html: the window (frame, dividers, squares, headings, outcome screen) is one piece that stays put from case to case. Content sits in stacked layers, one per case (`[data-cs-layer]`): the old text glitches away to the left and the new text glitches in from the left, each line's box closing and opening with it, sweeping top to bottom. The video crossfades. Timings: `SWAP` in the script.
 - Same size for every case, set by the longest. Case 3 used to be taller and slid under the nav.

@@ -663,7 +663,7 @@ class Component extends DCLogic {
     if (this.state.mobile && this.shownSub !== undefined && this.shownSub !== this.state.sub && this.shownIdx === idx) { this.shownSub = this.state.sub; const c = this.card(this.track()); if (c) this.endSwap(c); this.animateBlock(this.state.sub); }
     this.shownSub = this.state.sub;
     if (this.shownIdx === undefined) { this.shownIdx = this.lastIdx = idx; return; }
-    if (this.shownIdx !== idx) { this.shownIdx = idx; const card = this.card(this.track()); if (card) this.swapCase(card); this.lastIdx = idx; this.paintFill(idx, this.local || 0); }
+    if (this.shownIdx !== idx) { this.shownIdx = idx; if (window.SiteSound) window.SiteSound.scrollCue('navSwitch'); const card = this.card(this.track()); if (card) this.swapCase(card); this.lastIdx = idx; this.paintFill(idx, this.local || 0); }
   }
 
   card(tr) { const c = this.cardEl; return c && c.isConnected ? c : (this.cardEl = tr && tr.querySelector('[data-cs-card]')); }
