@@ -54,7 +54,7 @@ test.describe('positions', () => {
 test.describe('scrolling the real page', () => {
   test('a hard wheel burst ends on the next stop, the next one leaves it', async ({ page }) => {
     await boot(page);
-    const burst = async () => { await page.evaluate(async () => { for (let i = 0; i < 14; i++) { document.body.dispatchEvent(new WheelEvent('wheel', { deltaY: 200 * Math.pow(0.8, i), cancelable: true, bubbles: true })); await new Promise(r => setTimeout(r, 12)); } }); await settled(page); return page.evaluate(() => scrollY); };
+    const burst = async () => { await page.evaluate(async () => { for (let i = 0; i < 14; i++) { document.body.dispatchEvent(new WheelEvent('wheel', { deltaY: 200 * Math.pow(0.8, i), cancelable: true, bubbles: true })); await new Promise(r => setTimeout(r, 12)); } }); await page.waitForFunction(() => !__scrollFeel.state().moving); await settled(page); return page.evaluate(() => scrollY); };
     await page.evaluate(() => scrollTo(0, __scrollFeel.collect().find(s => s.id === 'hero-case').y)); await page.waitForTimeout(600);
     expect(Math.abs(await burst() - await posOf(page, 'case-2'))).toBeLessThanOrEqual(1);
     await page.waitForTimeout(400);
@@ -123,13 +123,13 @@ test.describe('workbench', () => {
   test('tuning shows the real page: same curve as a visitor gets', async ({ page }) => {
     await page.goto('/?tune=1'); await ready(page); await page.waitForTimeout(800);
     expect(await page.evaluate(() => getComputedStyle(document.documentElement).filter)).toContain('crt-warp');
-    expect(await page.locator('#st-panel input[type=range]').count(), 'three sliders').toBe(3);
+    expect(await page.locator('#st-panel input[type=range]').count(), 'five sliders').toBe(5);
   });
 
   test('config JSON: exported with every parameter, and applying edited JSON changes the engine', async ({ page }) => {
     await boot(page, '&tune=1');
     const conf = JSON.parse(await page.locator('#st-json').inputValue());
-    expect(Object.keys(conf.cfg).sort()).toEqual(['enabled', 'settleMs', 'smoothMs', 'speed', 'stops']);
+    expect(Object.keys(conf.cfg).sort()).toEqual(['enabled', 'notchPx', 'settleMs', 'smoothMs', 'speed', 'stops', 'tickVol']);
     conf.cfg.speed = 0.85; conf.stops = { 'hero-case': { on: false } };
     await page.locator('#st-json').fill(JSON.stringify(conf));
     await page.locator('#st-panel button[data-a="apply"]').click();

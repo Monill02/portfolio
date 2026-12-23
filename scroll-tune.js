@@ -1,5 +1,5 @@
 /* Scroll workbench — loaded by scroll-feel.js only when the page is opened with ?tune=1 (visitors never download it).
-   Left: the three scroll settings, a row for every stop (on/off, offset in px) and a live readout. Right edge: a map of the
+   Left: the scroll settings and the dial's (notch spacing, tick loudness; click the page once to hear it), a row for every stop (on/off, offset in px) and a live readout. Right edge: a map of the
    whole page with the stops on it and the viewport as a box (click it to jump).
    Press ` (backtick) to hide / show everything, e.g. to feel the page without the panel in the way.
    Everything is remembered in this browser while tuning; "Copy config" gives the JSON to paste back into the code.
@@ -11,6 +11,8 @@
     ['speed', 'speed', 0.2, 1.5, 0.05, 'how far the page moves for a given swipe'],
     ['smoothMs', 'smoothness', 0, 400, 10, 'how softly the page follows your fingers; 0 = stiff'],
     ['settleMs', 'settle', 0, 1000, 20, 'how long a stop holds while you keep scrolling without a pause'],
+    ['notchPx', 'notch spacing', 40, 300, 5, 'px of page per tick of the dial'],
+    ['tickVol', 'tick loudness', 0, 4, 0.1, 'how loud the ticks are; 0 = silent'],
   ];
   const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 

@@ -49,7 +49,6 @@
   let fe = -1, lastFe = -1, lastT = 0, current = 0, lastK = 0;
   let wheelAt = -1e9, wheelY = 0, movedAt = 0;
   let ptr = null, focusIn = false;          // pointer position (client px); hover is decided from it every frame
-  let lastMark = 0, markK = 0, markY = 0;   // scroll detents (sound.js)
   let go = null;                            // click travel: { y0, y1, t0, dur, f0 }
   let fonts = '', hiTextW = 44;
   const rs = new Map();
@@ -261,7 +260,6 @@
     const kb = focusIn && document.activeElement && wrap.contains(document.activeElement) && (() => { try { return document.activeElement.matches(':focus-visible'); } catch (e) { return false; } })();
     hovering = phase === 'live' && (overBar() || kb);
     const travelE = go ? SF.progress(now) : 1;
-    if (window.SiteSound) window.SiteSound.travel = !!go;
     const col = collapsed(), s = sections(), g = geometry(wr);
     const pos = at(scrollY, s);
     if (phase === 'live') {
@@ -285,14 +283,6 @@
     }
     if (phase === 'intro') goal = g.barL + (goal - g.barL) * introFill;
     goal = Math.max(g.barL, Math.min(g.barR, goal));
-    // sound: a detent as the fill passes a marker, only while the page itself is scrolling
-    if (phase === 'live') {
-      let mark = 0;
-      for (let i = 0; i < g.n; i++) { const a = g.majors[i], sp = i < g.n - 1 ? (g.majors[i + 1] - a) / 5 : 0; for (let j = 0; j < (sp ? 5 : 1); j++) if (goal >= a + j * sp - 0.5) mark = i * 5 + j + 1; }
-      const dy = scrollY - markY;
-      if (mark !== lastMark && Math.abs(dy) > 0.5 && !clickLock && window.SiteSound) window.SiteSound.detent(dy, pos.k !== markK, pos.k, wr.left + goal);
-      lastMark = mark; markK = pos.k; markY = scrollY;
-    }
     if (fe < 0 || rm || phase === 'intro') fe = goal;
     else if (go && clickLock) fe = go.f0 + (goal - go.f0) * travelE;          // clicked: the fill rides the page's ease-in-out
     else { fe += (goal - fe) * (1 - Math.exp(-dt / CFG.tau)); if (Math.abs(goal - fe) < 0.4) fe = goal; }

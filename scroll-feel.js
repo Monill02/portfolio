@@ -5,10 +5,11 @@
    A "swipe" is one trackpad gesture with all of its momentum, one burst of the mouse wheel, or one key press. A swipe that
    reaches a stop ends there: what is left of its momentum is dropped. The next swipe moves on at once, even if the page is
    still gliding in. If you simply keep scrolling without a pause, the page rests on the stop for a moment (settleMs) and
-   then carries on. Between stops the page follows the wheel. Three settings, all in DEFAULTS:
+   then carries on. Between stops the page follows the wheel. The settings, all in DEFAULTS:
      speed      share of the wheel's movement the page makes
      smoothMs   how softly the page follows (0 = stiff)
      settleMs   how long continuous scrolling rests on a stop
+     notchPx, tickVol   the sound of the dial: px of page per tick, loudness (played by sound.js)
 
    POSITIONS: components list them in window.__detents[group] = () => [{ id, label, y, link? }, ...] (y: number or a function
    returning one). Every position is a sticky stop, and also the landing point for links: nav labels and the case-study
@@ -21,6 +22,7 @@
     enabled: true,    // false: native scrolling, to compare against
     stops: true,      // false: no stops
     speed: 0.7, smoothMs: 230, settleMs: 160,
+    notchPx: 120, tickVol: 1,          // the dial (sound.js): px of page per tick; how loud the ticks are
   };
   const FIXED = {
     line: 40, arrow: 90, page: 0.85,    // px per wheel line (mice that report lines) / arrow key; share of the screen per page key
@@ -84,7 +86,7 @@
   }
 
   /* ---- moving ---- */
-  let ended = false, restAt = 0;       // ended: this swipe has reached its stop; restAt: when the page came to rest there
+  let linked = false, ended = false, restAt = 0;       // ended: this swipe has reached its stop; restAt: when the page came to rest there
   function push(dy, t, press) {
     const kind = read(dy, t, press), now = performance.now();
     if (kind === 'new') ended = false;
@@ -95,7 +97,7 @@
     const dir = Math.sign(dy), end = maxY();
     let to = clamp(target + dy, 0, end);
     const stop = nextStop(target, clamp(to + dir * FIXED.near * innerHeight, 0, end));
-    if (stop) { to = stop.y; at = stop; ended = true; restAt = 0; emit('stop', { id: stop.id, y: stop.y }); }
+    if (stop) { to = stop.y; at = stop; ended = true; linked = false; restAt = 0; emit('stop', { id: stop.id, y: stop.y }); }
     else if (at && Math.abs(to - at.y) >= 8) at = null;
     target = to;
     if (!raf) { last = now; raf = requestAnimationFrame(tick); }
@@ -111,7 +113,7 @@
     } else cur += (target - cur) * (rm || CFG.smoothMs <= 0 ? 1 : 1 - Math.exp(-dt / CFG.smoothMs));
     if (Math.abs(target - cur) < 0.5) cur = target;
     // the last few pixels of a glide are too slow to see: that already counts as resting
-    if (ended && !restAt && Math.abs(target - cur) < innerHeight * 0.03) restAt = now;
+    if (ended && !restAt && Math.abs(target - cur) < innerHeight * 0.03) { restAt = now; if (!linked && at) emit('rest', { id: at.id, y: at.y }); }
     window.scrollTo({ top: cur, behavior: 'instant' });
     if (cur !== target) raf = requestAnimationFrame(tick);
   }
@@ -121,7 +123,7 @@
     if (!p) return false;
     cancelAnimationFrame(raf);
     cur = scrollY; target = clamp(p.y, 0, maxY()); at = p.id ? p : null;
-    ended = true; restAt = 0;           // momentum left over from before the click must not stop the trip
+    ended = linked = true; restAt = 0;  // momentum left over from before the click must not stop the trip
     const d = Math.abs(target - cur), [a, b] = FIXED.goMs;
     last = performance.now(); trip = rm || d < 1 ? null : { from: cur, t0: last, ms: clamp(a + 320 * Math.log2(1 + d / innerHeight), a, b) };
     if (trip) { emit('go', { y: target }); raf = requestAnimationFrame(tick); } else { raf = 0; cur = target; window.scrollTo({ top: target, behavior: 'instant' }); }

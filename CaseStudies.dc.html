@@ -471,7 +471,10 @@ class Component extends DCLogic {
     const H = window.HUDMotion, idx = this.state.idx;
     this.syncVideos();
     if (this.forming) this.finishForm(card);
-    if (this.revealed === false || !H || this.reduce) return;
+    if (this.revealed === false || !H) return;
+    // sound: out, then in. A link passing by is silent; the case a square was clicked for is not
+    const L0 = this.linked; if (window.SiteSound) window.SiteSound.caseSwitch(this.reduce ? 0 : (SWAP.out + SWAP.gap + SWAP.sweep / 2) / 1000, !!L0 && L0.i === idx && performance.now() - L0.t < 2500);
+    if (this.reduce) return;
     const eng = this.eng || (this.eng = new H.Engine()); eng.start(); eng.cancel('cs-n');
     const T = SWAP, box = card.getBoundingClientRect(), units = [];
     card.querySelectorAll('[data-cs-stack]').forEach(st => Array.from(st.querySelectorAll('[data-cs-layer]')).forEach((L, i) => {
@@ -663,7 +666,7 @@ class Component extends DCLogic {
     if (this.state.mobile && this.shownSub !== undefined && this.shownSub !== this.state.sub && this.shownIdx === idx) { this.shownSub = this.state.sub; const c = this.card(this.track()); if (c) this.endSwap(c); this.animateBlock(this.state.sub); }
     this.shownSub = this.state.sub;
     if (this.shownIdx === undefined) { this.shownIdx = this.lastIdx = idx; return; }
-    if (this.shownIdx !== idx) { this.shownIdx = idx; if (window.SiteSound) window.SiteSound.scrollCue('navSwitch'); const card = this.card(this.track()); if (card) this.swapCase(card); this.lastIdx = idx; this.paintFill(idx, this.local || 0); }
+    if (this.shownIdx !== idx) { this.shownIdx = idx; const card = this.card(this.track()); if (card) this.swapCase(card); this.lastIdx = idx; this.paintFill(idx, this.local || 0); }
   }
 
   card(tr) { const c = this.cardEl; return c && c.isConnected ? c : (this.cardEl = tr && tr.querySelector('[data-cs-card]')); }
@@ -726,7 +729,7 @@ class Component extends DCLogic {
     });
   }
 
-  goTo(i) { if (window.__scrollFeel) window.__scrollFeel.goTo(i === 0 && !this.state.mobile ? 'hero-case' : 'case-' + (i + 1)); }
+  goTo(i) { this.linked = { i, t: performance.now() }; if (window.__scrollFeel) window.__scrollFeel.goTo(i === 0 && !this.state.mobile ? 'hero-case' : 'case-' + (i + 1)); }
 
   renderVals() {
     const { idx, sub, mobile, geo } = this.state;

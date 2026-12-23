@@ -1170,7 +1170,7 @@ class Component extends DCLogic {
       const inView = top < vh * 0.92;
       const on = narrow ? inView : this.wmOnAt > 0 && performance.now() - this.wmOnAt >= k * WM_STAGGER;
       const off = narrow ? top > vh : !this.wmOnAt;
-      if (on && !n.__wmOn) { n.__wmOn = true; H.bootUp(this.eng, n, { set: null, tag: n }); if (window.SiteSound) window.SiteSound.scrollCue('arrival', n); }
+      if (on && !n.__wmOn) { n.__wmOn = true; H.bootUp(this.eng, n, { set: null, tag: n }); if (window.SiteSound) window.SiteSound.logo(n); }
       else if (off && n.__wmOn) { n.__wmOn = false; H.bootDown(this.eng, n, { set: null, tag: n }); }
     });
   }
